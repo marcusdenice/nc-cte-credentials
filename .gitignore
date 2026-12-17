@@ -1,0 +1,21 @@
+# Databricks CLI deploy state (local only)
+.databricks/
+
+# Raw downloads (credential report, SOC crosswalks, projections): keep out of git
+data/
+*.xlsx
+*.xls
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Secrets
+.env
+*secret*

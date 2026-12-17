@@ -1,0 +1,37 @@
+# Databricks Asset Bundle for the nc-cte-credentials project.
+# This file (plus resources/*.yml) describes what to create in Databricks;
+# `databricks bundle deploy` creates it.
+#
+# Common commands (run from this folder):
+#   databricks bundle validate   check this file for mistakes
+#   databricks bundle deploy     create/update resources in Databricks
+
+bundle:
+  name: nc_cte_credentials
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for every layer
+    default: nc_cte
+  bronze_schema:
+    description: Schema for raw data loaded as-is
+    default: bronze
+  silver_schema:
+    description: Schema for cleaned, typed data
+    default: silver
+  gold_schema:
+    description: Schema for reporting tables
+    default: gold
+  raw_path:
+    description: Volume folder where raw downloads are uploaded
+    default: /Volumes/nc_cte/bronze/raw_files
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-71008e94-e98b.cloud.databricks.com
