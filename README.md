@@ -21,6 +21,7 @@ to see how well credential counts line up with demand.
 - `databricks.yml`: Databricks Asset Bundle (project settings)
 - `resources/`: pipelines and jobs (added as the project grows)
 - `notebooks/00_setup/`: one-time setup (catalog, schemas, volume)
+- `notebooks/01_bronze/01_extract_table11_attainment_by_course.py`: reads Table 11 (attainment rate by course and credential, PDF pages 65-88) into `nc_cte.bronze.credential_attainment_by_course`
 - `src/`: pipeline code
 - `scripts/`: local helper scripts
 
