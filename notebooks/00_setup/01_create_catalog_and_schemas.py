@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC #### Setup: catalog, schemas, and volume
 # MAGIC Run once before any other notebook.
