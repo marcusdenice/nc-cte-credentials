@@ -24,6 +24,9 @@ to see how well credential counts line up with demand.
 - `notebooks/01_bronze/01_extract_table11_attainment_by_course.py`: reads Table 11 (attainment rate by course and credential, PDF pages 65-88) into `nc_cte.bronze.credential_attainment_by_course`
 - `notebooks/01_bronze/02_load_course_soc_crosswalk.py`: loads the course → SOC crosswalk into `nc_cte.bronze.course_soc_crosswalk`
 - `notebooks/01_bronze/03_load_nc_projections.py`: loads the NC projections into `nc_cte.bronze.nc_occupation_projections`
+- `notebooks/02_silver/01_credential_attainment.py`: splits course codes from names and converts counts to numbers → `nc_cte.silver.credential_attainment`
+- `notebooks/02_silver/02_course_occupation.py`: one row per course and occupation, pathway repeats removed → `nc_cte.silver.course_occupation`
+- `notebooks/02_silver/03_occupation_outlook.py`: converts projections to numbers and fixes the source file's swapped hourly/annual wage columns → `nc_cte.silver.occupation_outlook`
 - `src/`: pipeline code
 - `scripts/`: local helper scripts
 
