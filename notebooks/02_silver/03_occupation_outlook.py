@@ -17,6 +17,10 @@
 # MAGIC "Annual" hold hourly pay (`$49.01`). This notebook reads each one from the other, then checks
 # MAGIC the result. If a newer file has the labels right, the check stops the notebook.
 # MAGIC
+# MAGIC ##### Star ratings are left out
+# MAGIC The source file's star ratings are not used in this project. Its "Growth Star" and "Openings Star"
+# MAGIC labels also look swapped: "Openings Star" follows the growth rate exactly.
+# MAGIC
 # MAGIC ##### Things to know when using this table
 # MAGIC - **Blank means no value was published, not zero.**
 # MAGIC - **`training` = "None" is a real answer:** no on-the-job training is needed.
@@ -72,10 +76,6 @@ bronze = spark.table(SOURCE_TABLE)
 df = bronze.select(
     F.trim("occ_code").alias("soc_code"),
     F.trim("occ_title").alias("soc_title"),
-    to_number("star_rating", "int").alias("star_rating"),
-    to_number("wage_star", "int").alias("wage_star"),
-    to_number("growth_star", "int").alias("growth_star"),
-    to_number("openings_star", "int").alias("openings_star"),
     to_number("base_employment_2024", "int").alias("employment_2024"),
     to_number("projected_employment_2034", "int").alias("employment_2034"),
     to_number("net_change_total", "int").alias("employment_change"),
@@ -104,11 +104,6 @@ for level in WAGE_LEVELS.values():
     wrong = df.where(f"annual_wage_{level} < 1000 OR hourly_wage_{level} >= 1000").count()
     if wrong:
         raise ValueError(f"{wrong} rows have hourly and yearly pay mixed up ({level})")
-
-# Star ratings run from 1 to 5
-for star in ["star_rating", "wage_star", "growth_star", "openings_star"]:
-    if df.where(f"{star} NOT BETWEEN 1 AND 5").count():
-        raise ValueError(f"{star} has values outside 1 to 5")
 
 # COMMAND ----------
 

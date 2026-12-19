@@ -7,9 +7,9 @@
 # MAGIC #### Silver: Credential Attainment
 # MAGIC
 # MAGIC Cleans Table 11 of the credential report: splits the course into a code and a name, and turns
-# MAGIC the text counts and rates into numbers.
+# MAGIC the text counts and rates into numbers, and adds each course's program area.
 # MAGIC
-# MAGIC **Reads:** `nc_cte.bronze.credential_attainment_by_course`
+# MAGIC **Reads:** `nc_cte.bronze.credential_attainment_by_course`, `nc_cte.bronze.course_program_area`
 # MAGIC **Writes:** `nc_cte.silver.credential_attainment`, one row per course + credential (replaced on each run)
 # MAGIC
 # MAGIC ##### Things to know when using this table
@@ -27,6 +27,7 @@
 from pyspark.sql import functions as F
 
 SOURCE_TABLE = "nc_cte.bronze.credential_attainment_by_course"
+PROGRAM_AREA_TABLE = "nc_cte.bronze.course_program_area"
 TARGET_TABLE = "nc_cte.silver.credential_attainment"
 
 # Courses that teach general career skills instead of preparing for an occupation
@@ -68,6 +69,13 @@ df = bronze.select(
     "row_on_page",
 )
 
+# Add the program area, e.g. "Health Sciences". A left join keeps every credential,
+# and the check below stops the notebook if a course has no program area.
+program_area = spark.table(PROGRAM_AREA_TABLE).select("course_code", "program_area")
+df = df.join(program_area, "course_code", "left").select(
+    "report_year", "program_area", *[c for c in df.columns if c != "report_year"]
+)
+
 # COMMAND ----------
 
 # -----------------------------------------------------------------------------
@@ -84,6 +92,9 @@ if df.select("report_year", "course_code", "credential_name").distinct().count()
 
 if df.where("earned IS NULL OR potential IS NULL OR attainment_rate_pct IS NULL").count():
     raise ValueError("Some counts or rates are blank")
+
+if df.where("program_area IS NULL").count():
+    raise ValueError("Some courses have no program area")
 
 if df.where("earned > potential").count():
     raise ValueError("Some rows have more credentials earned than possible")

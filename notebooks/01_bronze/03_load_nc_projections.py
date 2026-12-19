@@ -21,7 +21,8 @@
 # MAGIC   pay (`$101,950`) and columns labelled "Annual" hold hourly pay (`$49.01`). They are saved
 # MAGIC   here under their original labels. **Silver must swap them back.**
 # MAGIC - **`*` and `null` mean there is no value.** Both are kept here as text.
-# MAGIC - **There is no count of yearly job openings**, only a star rating (`openings_star`).
+# MAGIC - **There is no count of yearly job openings**, only a star rating.
+# MAGIC - **The Growth and Openings star labels look swapped too.** Silver leaves all the stars out.
 
 # COMMAND ----------
 
