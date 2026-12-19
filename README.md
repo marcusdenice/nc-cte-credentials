@@ -31,6 +31,7 @@ to see how well credential counts line up with demand.
 - `notebooks/03_gold/01_course_credentials.py`: credentials per course, with modules (such as NCCER) grouped into one credential → `nc_cte.gold.course_credentials`
 - `notebooks/03_gold/02_course_occupations.py`: growth, new jobs and pay of each course's linked occupations → `nc_cte.gold.course_occupations`
 - `notebooks/03_gold/03_outlook_by_program_and_course.py`: credentials next to growth, new jobs and pay → `nc_cte.gold.program_outlook`, `nc_cte.gold.course_outlook`
+- `notebooks/03_gold/04_occupation_coverage.py`: every NC occupation, marked by whether a CTE course links to it and whether credentials were earned → `nc_cte.gold.occupation_coverage`
 - `reference/`: small lookup files copied from Tables 1 and 2 of the credential report
 - `src/`: pipeline code
 - `scripts/`: local helper scripts

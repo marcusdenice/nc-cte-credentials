@@ -18,6 +18,10 @@
 # MAGIC   instead: no more students than that can have passed every module. `is_estimate` marks these rows.
 # MAGIC - Students who passed only some modules are not counted, so totals are lower than the state's.
 # MAGIC   `earned_as_reported` keeps the state's count.
+# MAGIC
+# MAGIC ##### Attainment rate
+# MAGIC `attainment_rate_pct` = credentials earned out of the credentials students could have earned
+# MAGIC (`potential`). For grouped modules it is the share of students who finished the whole set.
 
 # COMMAND ----------
 
@@ -42,6 +46,7 @@ single = credentials.join(modules, ["course_code", "credential_name"], "left_ant
     "credential_name",
     F.col("earned").alias("credentials_earned"),
     F.col("earned").alias("earned_as_reported"),
+    "potential",
     F.lit(1).alias("parts"),
     F.lit(False).alias("is_estimate"),
 )
@@ -53,6 +58,7 @@ combined = (
     .agg(
         F.coalesce(F.max("combined_earned"), F.min("earned")).alias("credentials_earned"),
         F.sum("earned").cast("int").alias("earned_as_reported"),
+        F.max("potential").alias("potential"),  # same students in every module, so not added up
         F.count("*").cast("int").alias("parts"),
         F.max("combined_earned").isNull().alias("is_estimate"),
     )
@@ -67,8 +73,14 @@ df = (
     .agg(
         F.max("credentials_earned").alias("credentials_earned"),
         F.sum("earned_as_reported").cast("int").alias("earned_as_reported"),
+        F.max("potential").alias("potential"),
         F.max("parts").alias("parts"),
         F.max("is_estimate").alias("is_estimate"),
+    )
+    # try_divide gives a blank instead of an error when potential is 0
+    .withColumn(
+        "attainment_rate_pct",
+        F.round(F.expr("try_divide(100 * credentials_earned, potential)"), 1),
     )
 )
 
@@ -79,6 +91,9 @@ before = credentials.agg(F.sum("earned")).first()[0]
 after = df.agg(F.sum("earned_as_reported")).first()[0]
 if before != after:
     raise ValueError(f"Credential totals do not match: {before} in silver, {after} in gold")
+
+if df.where("credentials_earned > potential").count():
+    raise ValueError("Some rows have more credentials earned than possible")
 
 # Every module in the lookup must be found in silver
 unmatched = modules.join(credentials, ["course_code", "credential_name"], "left_anti").count()

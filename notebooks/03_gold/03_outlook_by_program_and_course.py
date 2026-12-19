@@ -19,6 +19,7 @@
 # MAGIC | Column | Meaning |
 # MAGIC |---|---|
 # MAGIC | `credentials_earned` | Credentials earned, with modules grouped |
+# MAGIC | `attainment_rate_pct` | Credentials earned out of all those students could have earned |
 # MAGIC | `growth_pct_per_year` | Middle (median) yearly growth of the linked occupations |
 # MAGIC | `new_jobs_2024_2034` | Jobs added by all linked occupations together |
 # MAGIC | `median_pay` | Middle (median) of the linked occupations' median yearly pay |
@@ -72,6 +73,9 @@ def build_outlook(level):
     earned = credentials.groupBy(*level).agg(
         F.sum("credentials_earned").alias("credentials_earned"),
         F.sum("earned_as_reported").alias("earned_as_reported"),
+        F.round(F.expr("try_divide(100 * sum(credentials_earned), sum(potential))"), 1).alias(
+            "attainment_rate_pct"
+        ),
         F.countDistinct("credential_name").alias("credential_types"),
         F.countDistinct("course_code").alias("courses"),
     )
