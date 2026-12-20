@@ -6,19 +6,15 @@
 # MAGIC %md
 # MAGIC #### Silver: Credential Attainment
 # MAGIC
-# MAGIC Cleans Table 11 (attainment by course and credential) and adds each credential's tier from Table 3.
-# MAGIC
-# MAGIC **Reads:** `table_11_attainment_rate_by_course_and_credential` and `table_03_credentials_by_tier` in `nc_cte.bronze`
-# MAGIC **Writes:** `nc_cte.silver.credential_attainment`, one row per course + credential (replaced on each run)
-# MAGIC
-# MAGIC `tier_matched` is false when Table 3 has no row with the same course code and credential name.
+# MAGIC Cleans Table 11 attainment by course and credential.
+# MAGIC - Reads: table_11_attainment_rate_by_course_and_credential
+# MAGIC - Writes: nc_cte.silver.credential_attainment, one row per course + credential (replaced on each run)
 
 # COMMAND ----------
 
 from pyspark.sql import functions as F
 
 TABLE_11 = "nc_cte.bronze.table_11_attainment_rate_by_course_and_credential"
-TABLE_03 = "nc_cte.bronze.table_03_credentials_by_tier"
 TARGET = "nc_cte.silver.credential_attainment"
 
 # COMMAND ----------

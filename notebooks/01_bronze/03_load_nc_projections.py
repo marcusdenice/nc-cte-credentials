@@ -9,9 +9,9 @@
 # MAGIC Loads the North Carolina employment projections file: one row per occupation (6-digit SOC code)
 # MAGIC with employment, growth, star ratings, wages and typical education.
 # MAGIC
-# MAGIC **Reads:** the projections CSV in the nc_cte.bronze.raw_files volume
-# MAGIC **Writes:** nc_cte.bronze.nc_occupation_projections (replaced on each run, so safe to rerun)
-# MAGIC **Requires:** pandas, openpyxl
+# MAGIC - Reads: the projections CSV in the nc_cte.bronze.raw_files volume
+# MAGIC - Writes: nc_cte.bronze.nc_occupation_projections (replaced on each run, so safe to rerun)
+# MAGIC -- Requires: pandas, openpyxl
 # MAGIC
 # MAGIC ##### Things to know about this file
 # MAGIC - "*" and "null" mean there is no value. Both are kept here as text.
