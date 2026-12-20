@@ -35,7 +35,7 @@
 # IMPORTS
 # -----------------------------------------------------------------------------
 import pandas as pd
-from pyspark.sql import functions as F  # F.lit = same value on every row
+from pyspark.sql import functions as F  # F.lit = assigns the same value on every row
 
 # COMMAND ----------
 
