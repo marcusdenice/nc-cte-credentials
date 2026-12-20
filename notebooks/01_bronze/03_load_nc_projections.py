@@ -9,20 +9,17 @@
 # MAGIC Loads the North Carolina employment projections file: one row per occupation (6-digit SOC code)
 # MAGIC with employment, growth, star ratings, wages and typical education.
 # MAGIC
-# MAGIC **Reads:** the projections CSV in the `nc_cte.bronze.raw_files` volume
-# MAGIC **Writes:** `nc_cte.bronze.nc_occupation_projections` (replaced on each run, so safe to rerun)
-# MAGIC **Requires:** `pandas`
-# MAGIC
-# MAGIC Values are kept as text exactly as they appear in the file (e.g. `74,660`, `$48,340`, `0.55%`).
-# MAGIC Cleaning is the silver layer's job.
+# MAGIC **Reads:** the projections CSV in the nc_cte.bronze.raw_files volume
+# MAGIC **Writes:** nc_cte.bronze.nc_occupation_projections (replaced on each run, so safe to rerun)
+# MAGIC **Requires:** pandas, openpyxl
 # MAGIC
 # MAGIC ##### Things to know about this file
-# MAGIC - **The wage columns are swapped in the source file.** Columns labelled "Hourly" hold yearly
-# MAGIC   pay (`$101,950`) and columns labelled "Annual" hold hourly pay (`$49.01`). They are saved
-# MAGIC   here under their original labels. **Silver must swap them back.**
-# MAGIC - **`*` and `null` mean there is no value.** Both are kept here as text.
-# MAGIC - **There is no count of yearly job openings**, only a star rating.
-# MAGIC - **The Growth and Openings star labels look swapped too.** Silver leaves all the stars out.
+# MAGIC - "*" and "null" mean there is no value. Both are kept here as text.
+# MAGIC - File retrieved from: https://lead.nc.gov/projections/occ/ use excel download, csv option has data issues such as hourly and annual salery columns being swapped, as well as filter column selections not being included in download (only downloads default file).
+
+# COMMAND ----------
+
+pip install openpyxl -q
 
 # COMMAND ----------
 
@@ -30,6 +27,7 @@
 # IMPORTS
 # -----------------------------------------------------------------------------
 import pandas as pd
+import openpyxl # Source file must be excel, csv download doesn't work as well
 from pyspark.sql import functions as F  # F.lit = same value on every row
 
 # COMMAND ----------
@@ -37,40 +35,34 @@ from pyspark.sql import functions as F  # F.lit = same value on every row
 # -----------------------------------------------------------------------------
 # SETTINGS
 # -----------------------------------------------------------------------------
-SOURCE_PATH = "/Volumes/nc_cte/bronze/raw_files/nc_projections/North Carolina 6-digit detailed occupations employment projections PY2034 20261218 120032.csv"
+SOURCE_PATH = "/Volumes/nc_cte/bronze/raw_files/nc_projections/North Carolina 6-digit detailed occupations employment projections PY2034 20261220 180915.xlsx"
 TARGET_TABLE = "nc_cte.bronze.nc_occupation_projections"
-EXPECTED_ROWS = 827  # update this if you load a newer file
+EXPECTED_ROWS = 830  # update this if you load a newer file
 
 # Column headers the file should have, in order
 COLUMNS = [
-    "Area Name",
+    "Area",
     "Occ Code",
     "Occ Title",
     "Star Rating",
-    "Wage Star",
-    "Growth Star",
-    "Openings Star",
-    "Occupational Profile",
-    "2024 Base Employment",
-    "2034 Projected Employment",
+    "Base Employment",
+    "Projected Employment",
     "Net Change Total",
     "Annual Growth Rate",
-    "Hourly 10th Percentile Wage",
-    "Hourly 25th Percentile Wage",
+    "Exits",
+    "Transfers",
+    "Total Change",
+    "Total Openings",
+    "Average  Annual Openings",
     "Hourly Median Wage",
-    "Hourly 75th Percentile Wage",
-    "Hourly 90th Percentile Wage",
     "Hourly Mean Wage",
-    "Annual 10th Percentile Wage",
-    "Annual 25th Percentile Wage",
     "Annual Median Wage",
-    "Annual 75th Percentile Wage",
-    "Annual 90th Percentile Wage",
     "Annual Mean Wage",
     "Education",
     "Training",
+    "Experience",
+    "interests",
     "Career Cluster",
-    "Interests",
 ]
 
 # Column names that start with a number are awkward in SQL, so the year moves to the end.
@@ -87,7 +79,7 @@ RENAMES = {
 # dtype=str reads everything as text, so "74,660" stays as it is in the file.
 # keep_default_na=False keeps words like "null" and "None" as text. "None" is a
 # real answer in the Training column: it means no training is needed.
-df = pd.read_csv(SOURCE_PATH, dtype=str, keep_default_na=False, na_values=[""], encoding="utf-8-sig")
+df = pd.read_excel(SOURCE_PATH, dtype=str, keep_default_na=False, na_values=[""], header=1)
 
 # COMMAND ----------
 
