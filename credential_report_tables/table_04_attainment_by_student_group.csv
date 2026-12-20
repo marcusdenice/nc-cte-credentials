@@ -1,0 +1,13 @@
+student_group,nc_public_schools,nc_cte_enrollment,cte_enrollment_with_credential_opportunities,overall_credential_attainment,tier_1_credential_attainment,tier_2_credential_attainment,tier_3_credential_attainment,report_year,source_file,page_number,row_on_page
+Female,49%,45%,44%,36%,49%,18%,37%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,1
+Male,51%,55%,56%,64%,51%,82%,63%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,2
+AmerInd,1%,1%,1%,1%,1%,1%,1%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,3
+Asian,4%,4%,3%,3%,3%,2%,8%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,4
+Black,24%,25%,24%,19%,23%,14%,14%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,5
+Hispanic,23%,22%,22%,22%,21%,23%,14%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,6
+PacIsl,<1%,<1%,<1%,<1%,<1%,<1%,<1%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,7
+Two or More,6%,5%,5%,5%,5%,4%,5%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,8
+White,42%,42%,44%,50%,46%,55%,57%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,9
+ML,12%,8%,7%,7%,6%,8%,3%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,10
+EDS,50%,47%,47%,47%,47%,47%,33%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,11
+SWD,13%,8%,8%,8%,8%,9%,5%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,51,12

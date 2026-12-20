@@ -1,0 +1,13 @@
+student_group,pct_2022_2023,pct_2023_2024,pct_2024_2025,comparison_population_2024_2025,report_year,source_file,page_number,row_on_page
+Female,38%,36%,37%,44%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,1
+Male,62%,64%,63%,56%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,2
+American Indian/Alaska Native,<1%,<1%,1%,1%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,3
+Asian,9%,8%,8%,3%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,4
+Black,12%,14%,14%,24%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,5
+Hispanic/Latino,14%,16%,14%,22%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,6
+Native Hawaiian/Pacific Islander,<1%,<1%,<1%,<1%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,7
+Two or More Races,4%,5%,5%,5%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,8
+White,60%,57%,57%,44%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,9
+Multilingual Learner,NA,NA,3%,7%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,10
+Economically Disadvantaged,NA,NA,33%,47%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,11
+Students with Disabilities,NA,NA,5%,8%,2024-2025,/Volumes/nc_cte/bronze/raw_files/credential_report/Credential Attainment Report 2024-2025.pdf,53,12
