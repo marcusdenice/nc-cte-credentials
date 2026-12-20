@@ -7,7 +7,7 @@
 # MAGIC #### Bronze: Credential Report Tables
 # MAGIC
 # MAGIC Loads every CSV in `credential_report_tables/` into its own bronze table. The CSVs were
-# MAGIC extracted from the NC DPI *CTE Credential Attainment Report 2024-2025* (a PDF).
+# MAGIC extracted from the NC DPI *CTE Credential Attainment Report 2024-2025* (a PDF) using Clause (much more effience than writing notebooks for extraction).
 # MAGIC
 # MAGIC **Reads:** `credential_report_tables/*.csv` in this repo
 # MAGIC **Writes:** `nc_cte.bronze.<file name>`, one table per CSV (replaced on each run)
