@@ -12,14 +12,11 @@
 # MAGIC - Writes: nc_cte.silver.course_soc_crosswalk (replaced on each run)
 # MAGIC
 # MAGIC ##### What changes from bronze
-# MAGIC - "51-4041 - Machinists" is split into soc_code (51-4041) and soc_title (Machinists).
+# MAGIC - soc_code_and_title is split, for instance: "51-4041 - Machinists" is split into soc_code (51-4041) and soc_title (Machinists).
 # MAGIC - Rows with no occupation code (blank) are labeled 99-9999 - No Corresponding SOC Code within the crosswalk.
-# MAGIC - CIP values like "15.0612 - Industrial Technology/Technician." are split into a code and a title,
-# MAGIC   for both the pathway and the course.
-# MAGIC - Rows that repeat every kept column are combined into one; `source_row_count` says how many.
-# MAGIC - **A course in several pathways lists the same occupations in each one.** When counting credentials
-# MAGIC   by occupation, use distinct course_code + soc_code, or a course's credentials will be counted
-# MAGIC   once per pathway.
+# MAGIC - CIP values like "15.0612 - Industrial Technology/Technician." are split into a code and a title, for both the pathway and the course.
+# MAGIC - Duplicate Row of kept columns are combined into one; source_row_count says how many duplicates there are.
+# MAGIC - A course in several pathways lists the same occupations in each one. When counting credentials by occupation, use distinct course_code + soc_code, or a course's credentials will be counted once per pathway.
 
 # COMMAND ----------
 
@@ -35,10 +32,8 @@ SOC_PATTERN = r"^(\d{2}-\d{4}) - (.+)$"
 # The title can be missing ("47.0604 - "), so it becomes blank.
 CIP_PATTERN = r"^(\d{2}\.\d{4}) - ?(.*)$"
 
-
 def cip_code(column):
     return F.regexp_extract(column, CIP_PATTERN, 1)
-
 
 def cip_title(column):
     title = F.trim(F.regexp_extract(column, CIP_PATTERN, 2))
@@ -66,6 +61,7 @@ bronze.select(
     "source_row",
     F.col("loaded_at").alias("bronze_loaded_at"),
 )
+
 # Replace blank/non-matching occupation codes with the placeholder SOC pair so nothing is dropped
 .withColumn(
     "soc_code_and_title",
@@ -85,8 +81,12 @@ bronze.select(
 .withColumn("course_cip_title", cip_title("course_cip_code_and_title"))
 )
 
-# Combine rows that repeat every kept column. first_source_row is the first row in the file it came
-# from, and source_row_count is how many rows were combined.
+# COMMAND ----------
+
+
+# Combine rows that repeat every kept column. 
+# first_source_row is the first row in the file it came from.
+# source_row_count is how many rows were combined.
 df = df.groupBy(
     "pathway_code",
     "pathway_title",
@@ -105,15 +105,6 @@ df = df.groupBy(
     F.count("*").alias("source_row_count"),
     F.max("bronze_loaded_at").alias("bronze_loaded_at"),
 )
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC select
-# MAGIC * 
-# MAGIC --count(*) 
-# MAGIC from nc_cte.bronze.course_soc_crosswalk
-# MAGIC where course_code ILIKE "0A02"
 
 # COMMAND ----------
 

@@ -8,16 +8,16 @@
 # MAGIC
 # MAGIC One row per occupation (SOC code), with numbers as numbers.
 # MAGIC
-# MAGIC - Reads: `nc_cte.bronze.nc_occupation_projections`
-# MAGIC - Writes: `nc_cte.silver.nc_occupation_projections` (replaced on each run)
+# MAGIC - Reads: nc_cte.bronze.nc_occupation_projections
+# MAGIC - Writes: nc_cte.silver.nc_occupation_projections (replaced on each run)
 # MAGIC
 # MAGIC ##### Things to know
 # MAGIC - "*" (not published) and "-" (no value) become blank, not 0.
-# MAGIC - `annual_growth_pct`: 0.55 means 0.55% a year.
-# MAGIC - `average_annual_openings` includes openings from people leaving (exits), people changing
+# MAGIC - annual_growth_pct: 0.55 means 0.55% a year.
+# MAGIC - average_annual_openings includes openings from people leaving (exits), people changing
 # MAGIC   occupation (transfers) and new jobs (growth). It is a yearly number.
-# MAGIC - `training` = "None" is a real answer: no on-the-job training is needed.
-# MAGIC - The star rating and area (always North Carolina) are left out.
+# MAGIC - training = "None" is a real answer: no on-the-job training is needed.
+# MAGIC - The star rating and NC area are left out.
 
 # COMMAND ----------
 
@@ -28,7 +28,7 @@ TARGET = "nc_cte.silver.nc_occupation_projections"
 
 
 def blank_if_missing(column):
-    """"*" and "-" mean no value, so they become blank (null). Also trims extra spaces."""
+    """"*" and "-" mean no value was reported, so they become blank (null). Also trims extra spaces."""
     return F.when(F.trim(column).isin("*", "-"), None).otherwise(F.trim(column))
 
 
@@ -41,9 +41,19 @@ def to_decimal(column):
 
 # COMMAND ----------
 
+# MAGIC %sql
+# MAGIC select * from nc_cte.bronze.nc_occupation_projections LIMIT 10
+
+# COMMAND ----------
+
+_sqldf.columns
+
+# COMMAND ----------
+
 bronze = spark.table(SOURCE)
 
 df = bronze.select(
+    F.col("area").alias("state"),
     F.col("occ_code").alias("soc_code"),
     F.col("occ_title").alias("soc_title"),
     to_int("base_employment").alias("employment_2024"),
