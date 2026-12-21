@@ -14,10 +14,11 @@
 # MAGIC
 # MAGIC ##### Things to know
 # MAGIC - credentials_earned: full credentials earned. For a group of modules, this is the report's count of
-# MAGIC   students who finished every module (Table 2).
+# MAGIC   students who finished every module (Table 2). Blank means the report does not give that count.
 # MAGIC - awards_earned: every award in Table 11, counting each module. It adds up to the report's total, 382,964.
 # MAGIC - Use this table for totals by program or course.
-# MAGIC - Known problems matching names between the report's tables are marked **TO FIX** in the code.
+# MAGIC - Problems matching names between the report's tables are marked **KNOWN ISSUES** or **TO FIX** in the code.
+# MAGIC   The README explains the NIMS, Firefighter, and HVACR and Plumbing issues.
 
 # COMMAND ----------
 
@@ -68,13 +69,18 @@ programs = spark.table(f"{SILVER}.table_01_credentials_by_course").select("cours
 #
 # KNOWN ISSUES:
 # HVACR and Plumbing modules (IC31, IC32, IC33, IC51, IC52) are not in Table 2. Each module stays on its own row, and credentials_earned counts modules, not full credentials. This is because it is not possible with the data to determine unique students who earned all the modules for HVACR L1, and not all the modules required for higher levels are earned by students currently.
-
-# TO FIX: Emergency Medical Responder (IP21). Table 2 lists 4 FEMA modules under EMR, but Table 3 lists National Incident Management System as its own credential. The modules are counted in EMR's awards_earned for now.
+#
+# National Incident Management System (NIMS) in IP21 has a blank credentials_earned. The report does not say how many students finished all 4 FEMA modules. Its awards_earned still counts the modules.
 grouped = (
     earned.withColumn("module_key", match_key("credential_name"))
     .join(modules, ["course_code", "module_key"], "left")
     .withColumn("full_credential_name", F.coalesce("combined_credential_name", "credential_name"))
-    .withColumn("full_credentials_earned", F.coalesce("combined_credentials_earned", "earned"))
+    # Modules use the full credential's count, even when it is blank. Everything else uses its own count.
+    .withColumn(
+        "full_credentials_earned",
+        F.when(F.col("combined_credential_name").isNull(), F.col("earned"))
+        .otherwise(F.col("combined_credentials_earned")),
+    )
     .groupBy("course_code", "course_name", F.col("full_credential_name").alias("credential_name"), "report_year")
     .agg(
         # The full count repeats on each module's row, so take it once (max) instead of adding it up
@@ -96,7 +102,7 @@ display(grouped)
 #         Example: "Autodesk Certified User Revit" is "Autodesk Certified User in Revit for Architectural Design".
 # TO FIX: Table 2 calls the IC42 credential "Electrical Trades I", but Table 3 calls it "Electrical Trades II",
 #         so its tier is blank and its name is wrong.
-# TO FIX: the HVACR, Plumbing and Firefighter Technology II modules from Step 1 have a blank tier.
+# KNOWN ISSUE: the HVACR and Plumbing modules from Step 1 have a blank tier.
 # TO FIX: Expandable Baton Certification (IK49) is not in Table 3, so it has no tier.
 df = (
     grouped.withColumn("credential_key", match_key("credential_name"))

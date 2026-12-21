@@ -18,6 +18,9 @@
 # MAGIC - Percentages are whole numbers: 65 means 65%. The report prints rates in Tables 9 and 10 with
 # MAGIC   decimals (89.29%), so those stay decimals.
 # MAGIC - "NA" (not reported) and "<1%" (below 1%, exact value not printed) become blank, not 0.
+# MAGIC - Two things are changed from the report so its tables match each other (details in the README):
+# MAGIC   - Firefighter Technology (IP31, IP32, IP33): module names are written the same way in Tables 2 and 11.
+# MAGIC   - Emergency Medical Technology I (IP21): the 4 FEMA modules are grouped under NIMS instead of EMR.
 
 # COMMAND ----------
 
@@ -128,6 +131,16 @@ df = spark.table(f"{BRONZE}.{name}").select(
     # Students who finished every module. It repeats on each module's row, so do not add it up.
     to_int("combined_credentials_earned").alias("combined_credentials_earned"),
     *AUDIT,
+)
+
+# IP21's FEMA modules make up NIMS, not EMR. Table 11 already has EMR as its own credential.
+# The 103 printed in Table 2 is the EMR count, so the NIMS count is left blank (not reported).
+is_ip21 = F.col("course_code") == "IP21"
+df = (
+    df.withColumn("combined_credential_name",
+        F.when(is_ip21, "National Incident Management System").otherwise(F.col("combined_credential_name")))
+    .withColumn("combined_credentials_earned",
+        F.when(~is_ip21, F.col("combined_credentials_earned")))
 )
 save(df, name)
 
