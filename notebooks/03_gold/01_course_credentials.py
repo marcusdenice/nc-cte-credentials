@@ -64,13 +64,13 @@ programs = spark.table(f"{SILVER}.table_01_credentials_by_course").select("cours
 
 # COMMAND ----------
 
-# Step 1: give each module the name and count of its full credential.
+# Step 1: give each module the name and count of its full grouped credential.
 # Credentials that are not in Table 2 keep their own name and count.
 #
 # KNOWN ISSUES:
-# HVACR and Plumbing modules (IC31, IC32, IC33, IC51, IC52) are not in Table 2. Each module stays on its own row, and credentials_earned counts modules, not full credentials. This is because it is not possible with the data to determine unique students who earned all the modules for HVACR L1, and not all the modules required for higher levels are earned by students currently.
+# HVACR and Plumbing modules (courses: IC31, IC32, IC33, IC51, IC52) are not in Table 2. So each module stays on its own. This is because it is not possible to determine unique students who earned all the modules for HVACR L1 in thte data. Addisionally, not all the modules required for higher levels of HVACR are earned by students currently.
 #
-# National Incident Management System (NIMS) in IP21 has a blank credentials_earned. The report does not say how many students finished all 4 FEMA modules. Its awards_earned still counts the modules.
+# National Incident Management System (NIMS) in course: IP21 has a blank credentials_earned. In table 2 the (DHS/FEMA) IS-100, 200, 700, & 800 modules map to Emergency Medical Responder (EMR) credentail which is already listed as it's own credential in table 11. The same modules for course IP11 map to the National Incident Management System credential. It is unclear if for IP21 the modules are an add-on for the EMR crednetial or improperly coded. The modules are left as is and not grouped for this reason.
 grouped = (
     earned.withColumn("module_key", match_key("credential_name"))
     .join(modules, ["course_code", "module_key"], "left")
@@ -126,6 +126,10 @@ df = (
 
 # COMMAND ----------
 
+display(df)
+
+# COMMAND ----------
+
 # Checks: no repeated rows, and no awards lost or counted twice in the joins
 if df.count() != df.select("course_code", "credential_name").distinct().count():
     raise ValueError("Expected one row per course and credential")
@@ -134,6 +138,25 @@ awards = df.agg(F.sum("awards_earned")).first()[0]
 expected = earned.agg(F.sum("earned")).first()[0]
 if awards != expected:
     raise ValueError(f"awards_earned adds up to {awards}, but Table 11 adds up to {expected}")
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC select distinct individual_credential_name from nc_cte.silver.table_02_individual_to_combined_credentials
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC select distinct course_code from nc_cte.silver.table_11_attainment_rate_by_course_and_credential
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC select * from nc_cte.silver.table_11_attainment_rate_by_course_and_credential
+
+# COMMAND ----------
+
+display(df)
 
 # COMMAND ----------
 

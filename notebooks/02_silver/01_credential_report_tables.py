@@ -18,9 +18,9 @@
 # MAGIC - Percentages are whole numbers: 65 means 65%. The report prints rates in Tables 9 and 10 with
 # MAGIC   decimals (89.29%), so those stay decimals.
 # MAGIC - "NA" (not reported) and "<1%" (below 1%, exact value not printed) become blank, not 0.
-# MAGIC - Two things are changed from the report so its tables match each other (details in the README):
-# MAGIC   - Firefighter Technology (IP31, IP32, IP33): module names are written the same way in Tables 2 and 11.
-# MAGIC   - Emergency Medical Technology I (IP21): the 4 FEMA modules are grouped under NIMS instead of EMR.
+# MAGIC - Changed from the report so its tables match each other (details in the README):
+# MAGIC   - Firefighter Technology (courses: IP31, IP32, IP33): module names are written in some cases so they join across Tables 2 and 11.
+# MAGIC
 
 # COMMAND ----------
 
@@ -71,13 +71,9 @@ def credential_name(column):
     """Standardize credential names so they match across tables:
          - trim spaces at either end
          - 'NCOSFM FF ...'     -> 'NCOSFM - FF ...'
-         - '(DHS/FEMA) IS-...' -> 'NIMS (DHS/FEMA) IS-...'
     """
     name = F.trim(F.col(column))
     name = F.regexp_replace(name, r"^NCOSFM\s+FF\b", "NCOSFM - FF")
-    # \( \) match real brackets; ^ = only at the start, so names that
-    # already begin with "NIMS (DHS/FEMA)" are left as they are
-    name = F.regexp_replace(name, r"^\(DHS/FEMA\)", "NIMS (DHS/FEMA)")
     return name
 
 # Audit columns: where each row came from in the PDF, and when it was loaded
@@ -99,9 +95,36 @@ df = spark.table(f"{BRONZE}.{name}").select(
     "tier_name",
     "tier_level",
     "description",
-    to_decimal("teacher_bonus").alias("teacher_bonus"),  # blank for Tier 1
+    to_decimal("teacher_bonus").alias("teacher_bonus"),  # blank for Tiers 0 and 1
     *AUDIT,
 )
+
+# Tier 0 isn't in the report's tier table, but NCCER modules appear in the
+# credentials-earned data with no tier. Add it so every credential has a tier
+# to filter on.
+tier_0 = {
+    "tier":             0,
+    "tier_name":        "Tier 0",
+    "tier_level":       "NCCER Module",
+    "description":      "Tier 0 credentials, NCCER Modules not listed as a group or by program "
+                        "but reported in credentials earned data",
+    "teacher_bonus":    None,
+    "report_year":      None,
+    "source_file":      None,
+    "page_number":      None,
+    "row_on_page":      None,
+    "bronze_loaded_at": "2026-12-20T18:15:11.867+00:00",
+}
+
+# Build the row with exactly the same columns and types as df:
+# each value is cast to the type of the matching column, so the two can be stacked.
+tier_0_df = spark.range(1).select(
+    *[F.lit(tier_0[f.name]).cast(f.dataType).alias(f.name) for f in df.schema.fields]
+)
+
+# Stack the Tier 0 row with the PDF rows (matched by column name)
+df = df.unionByName(tier_0_df)
+
 save(df, name)
 
 # COMMAND ----------
@@ -146,10 +169,6 @@ save(df, name)
 
 # COMMAND ----------
 
-display(df)
-
-# COMMAND ----------
-
 # Table 3: the tier of each credential in each course
 name = "table_03_credentials_by_tier"
 df = spark.table(f"{BRONZE}.{name}").select(
@@ -161,6 +180,39 @@ df = spark.table(f"{BRONZE}.{name}").select(
     *AUDIT,
 )
 save(df, name)
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC select * from nc_cte.silver.table_01_credentials_by_course
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT DISTINCT 
+# MAGIC     0 AS credential_tier,
+# MAGIC     course.program_area,
+# MAGIC     attainment.course_code,
+# MAGIC     attainment.course_name,
+# MAGIC     attainment.credential_name,
+# MAGIC     attainment.report_year,
+# MAGIC     attainment.source_file,
+# MAGIC     attainment.page_number,
+# MAGIC     attainment.row_on_page,
+# MAGIC     attainment.bronze_loaded_at
+# MAGIC -- INSERT THISES INTO TABLE 3 so all credentials map to a tier
+# MAGIC From nc_cte.silver.table_11_attainment_rate_by_course_and_credential attainment
+# MAGIC LEFT JOIN nc_cte.silver.table_01_credentials_by_course course
+# MAGIC ON attainment.course_code = course.course_code
+# MAGIC WHERE attainment.credential_name ILIKE 'NC NCCER Module%'
+
+# COMMAND ----------
+
+display(df.columns)
+
+# COMMAND ----------
+
+_sqldf.columns
 
 # COMMAND ----------
 
