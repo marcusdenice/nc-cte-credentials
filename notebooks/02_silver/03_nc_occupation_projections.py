@@ -17,7 +17,7 @@
 # MAGIC - average_annual_openings includes openings from people leaving (exits), people changing
 # MAGIC   occupation (transfers) and new jobs (growth). It is a yearly number.
 # MAGIC - training = "None" is a real answer: no on-the-job training is needed.
-# MAGIC - The star rating and NC area are left out.
+# MAGIC - The star ratings are left out.
 
 # COMMAND ----------
 
