@@ -9,8 +9,8 @@
 # MAGIC Cleans each bronze table from the *CTE Credential Attainment Report 2024-2025*: splits codes from
 # MAGIC names and turns text like "10,807", "65%" and "$25.00" into numbers.
 # MAGIC
-# MAGIC - Reads: the 14 credential report tables in `nc_cte.bronze`
-# MAGIC - Writes: a table with the same name in `nc_cte.silver` (replaced on each run)
+# MAGIC - Reads: the 14 credential report tables in nc_cte.bronze
+# MAGIC - Writes: a table with the same name in nc_cte.silver (replaced on each run)
 # MAGIC
 # MAGIC Each section below cleans one table, so a single section can be rerun on its own (after the setup cell).
 # MAGIC
@@ -88,6 +88,10 @@ df = spark.table(f"{BRONZE}.{name}").select(
     *AUDIT,
 )
 save(df, name)
+
+# COMMAND ----------
+
+display(df)
 
 # COMMAND ----------
 
