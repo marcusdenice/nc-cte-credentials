@@ -64,6 +64,18 @@ def psu_code():
     """"Wake County Schools (920)" -> "920". Some codes have letters, like "00A", so it stays text."""
     return F.regexp_extract("public_school_unit", r"^(.*) \(([^)]+)\)$", 2)
 
+def credential_name(column):
+    """Standardize credential names so they match across tables:
+         - trim spaces at either end
+         - 'NCOSFM FF ...'     -> 'NCOSFM - FF ...'
+         - '(DHS/FEMA) IS-...' -> 'NIMS (DHS/FEMA) IS-...'
+    """
+    name = F.trim(F.col(column))
+    name = F.regexp_replace(name, r"^NCOSFM\s+FF\b", "NCOSFM - FF")
+    # \( \) match real brackets; ^ = only at the start, so names that
+    # already begin with "NIMS (DHS/FEMA)" are left as they are
+    name = F.regexp_replace(name, r"^\(DHS/FEMA\)", "NIMS (DHS/FEMA)")
+    return name
 
 # Audit columns: where each row came from in the PDF, and when it was loaded
 AUDIT = ["report_year", "source_file", "page_number", "row_on_page", F.col("loaded_at").alias("bronze_loaded_at")]
@@ -91,10 +103,6 @@ save(df, name)
 
 # COMMAND ----------
 
-display(df)
-
-# COMMAND ----------
-
 # Table 1: credentials available in each course
 name = "table_01_credentials_by_course"
 df = spark.table(f"{BRONZE}.{name}").select(
@@ -113,7 +121,8 @@ name = "table_02_individual_to_combined_credentials"
 df = spark.table(f"{BRONZE}.{name}").select(
     course_code().alias("course_code"),
     course_name().alias("course_name"),
-    "individual_credential_name",
+    # Standardize names (e.g. "NCOSFM FF ..." -> "NCOSFM - FF ...") so they match other tables
+    credential_name("individual_credential_name").alias("individual_credential_name"),
     to_int("individual_credentials_earned").alias("individual_credentials_earned"),
     "combined_credential_name",
     # Students who finished every module. It repeats on each module's row, so do not add it up.
@@ -121,6 +130,10 @@ df = spark.table(f"{BRONZE}.{name}").select(
     *AUDIT,
 )
 save(df, name)
+
+# COMMAND ----------
+
+display(df)
 
 # COMMAND ----------
 
@@ -250,7 +263,8 @@ name = "table_11_attainment_rate_by_course_and_credential"
 df = spark.table(f"{BRONZE}.{name}").select(
     course_code().alias("course_code"),
     course_name().alias("course_name"),
-    "credential_name",
+    # Standardize names (e.g. "NCOSFM FF ..." -> "NCOSFM - FF ...") so they match other tables
+    credential_name("credential_name").alias("credential_name"),
     to_int("earned").alias("earned"),
     to_int("potential").alias("potential"),
     to_int("attainment_rate").alias("attainment_rate_pct"),

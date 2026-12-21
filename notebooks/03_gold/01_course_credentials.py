@@ -66,13 +66,10 @@ programs = spark.table(f"{SILVER}.table_01_credentials_by_course").select("cours
 # Step 1: give each module the name and count of its full credential.
 # Credentials that are not in Table 2 keep their own name and count.
 #
-# TO FIX: HVACR and Plumbing modules (IC31, IC32, IC33, IC51, IC52) are not in Table 2. Each module stays
-#         on its own row, and credentials_earned counts modules, not full credentials.
-# TO FIX: Firefighter Technology II (IP32) has 4 Fireground Ops modules worded differently in Table 2,
-#         so they stay on their own rows.
-# TO FIX: Emergency Medical Responder (IP21). Table 2 lists 4 FEMA modules under EMR, but Table 3 lists
-#         National Incident Management System as its own credential. The modules are counted in EMR's
-#         awards_earned for now.
+# KNOWN ISSUES:
+# HVACR and Plumbing modules (IC31, IC32, IC33, IC51, IC52) are not in Table 2. Each module stays on its own row, and credentials_earned counts modules, not full credentials. This is because it is not possible with the data to determine unique students who earned all the modules for HVACR L1, and not all the modules required for higher levels are earned by students currently.
+
+# TO FIX: Emergency Medical Responder (IP21). Table 2 lists 4 FEMA modules under EMR, but Table 3 lists National Incident Management System as its own credential. The modules are counted in EMR's awards_earned for now.
 grouped = (
     earned.withColumn("module_key", match_key("credential_name"))
     .join(modules, ["course_code", "module_key"], "left")
@@ -86,6 +83,10 @@ grouped = (
         F.max("potential").alias("potential"),
     )
 )
+
+# COMMAND ----------
+
+display(grouped)
 
 # COMMAND ----------
 
