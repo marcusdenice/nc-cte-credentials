@@ -5,9 +5,11 @@
   writes from the gold tables. Nothing here is typed in by hand, so rerunning
   the export updates the page.
 
-  Layout: headline numbers -> filters -> program bars -> credential scatter ->
-  occupation scatter -> gap ranking -> details for the picked occupation or
-  credential -> notes.
+  Layout: headline numbers -> filters -> one occupation step by step ->
+  program bars and job area bars -> quadrant (openings vs credentials, colored
+  by median pay) -> gap ranking -> credential scatter -> details for the
+  picked occupation or credential -> what each number means -> notes.
+  Most charts end with a "For example" line worked out from the data.
 
   How the filters work: each filter narrows every chart, except the chart it
   belongs to, where it highlights instead (picking a program highlights its
@@ -42,6 +44,13 @@
   --tier-1: #338ced;
   --tier-2: #1b64be;
   --tier-3: #0e3d7e;
+  /* Median wage colors: one orange, light (lower pay) to dark (higher pay).
+     Checked with the palette validator (ordinal, light and dark). */
+  --wage-0: #f7a36f;
+  --wage-1: #ef7a35;
+  --wage-2: #d65e1b;
+  --wage-3: #a94512;
+  --wage-4: #77300c;
   --link:      #1b64be;
   --radius:    10px;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -63,6 +72,11 @@
     --tier-1: #2370cd;
     --tier-2: #519ced;
     --tier-3: #9dc8f7;
+    --wage-0: #8f3a0e;
+    --wage-1: #bf5014;
+    --wage-2: #e56a24;
+    --wage-3: #f39256;
+    --wage-4: #f8bb93;
     --link:     #84b9f3;
   }
 }
@@ -97,7 +111,7 @@ h2 { font-size: 1.15rem; margin: 0 0 4px; }
 .tile .value { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
 .tile .label { color: var(--ink-2); font-size: 0.875rem; }
 
-/* Filter row: one row above everything it controls; stays at the top on scroll */
+/* Filter row: above everything it controls */
 .filters {
   display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -118,7 +132,6 @@ h2 { font-size: 1.15rem; margin: 0 0 4px; }
 .chip[aria-pressed=false] { color: var(--ink-2); border-style: solid; opacity: 0.65; }
 .chip[aria-pressed=false] .swatch { background: transparent !important; outline: 1px solid var(--baseline); }
 .chip[aria-pressed=true] { border-color: var(--ink-2); font-weight: 600; }
-@media (min-width: 900px) { .filters { position: sticky; top: 0; z-index: 5; } }
 button.reset {
   font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--baseline); background: transparent; color: var(--ink);
@@ -169,6 +182,33 @@ details[open] summary { margin-bottom: 8px; }
 .facts b { display: block; color: var(--ink); font-size: 1.05rem; }
 .empty { color: var(--ink-2); font-size: 0.9rem; padding: 8px 0; }
 .notes li { margin-bottom: 6px; }
+.example { font-size: 0.875rem; margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--baseline); background: var(--page); border-radius: 0 6px 6px 0; }
+.example:empty { display: none; }
+.quad-line { stroke: var(--baseline); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.quad-key { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; font-size: 0.85rem; }
+.quad-key div { border: 1px solid var(--grid); border-radius: 6px; padding: 6px 10px; color: var(--ink-2); }
+.quad-key b { color: var(--ink); }
+.legend .hollow { background: transparent; outline: 1.5px solid var(--ink-2); outline-offset: -1.5px; }
+
+/* Step-by-step example */
+.steps { list-style: none; margin: 12px 0 0; padding: 0; counter-reset: step; }
+.steps > li { counter-increment: step; display: grid; grid-template-columns: 34px 170px 1fr; gap: 4px 12px;
+  padding: 10px 0; border-top: 1px solid var(--grid); }
+.steps > li::before { content: counter(step); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 0.85rem; font-weight: 600; background: var(--grid); color: var(--ink); }
+.steps .what { font-weight: 600; }
+.steps .what span { display: block; font-weight: 400; color: var(--ink-2); font-size: 0.85rem; }
+.steps .val { font-size: 0.9rem; }
+.steps .val ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 640px) {
+  .steps > li { grid-template-columns: 34px 1fr; }
+  .steps .val { grid-column: 2; }
+}
+.try { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85rem; color: var(--ink-2); margin-top: 6px; }
+.try button { font: inherit; font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--baseline); background: var(--surface); color: var(--ink); }
+.try button[aria-pressed=true] { border-color: var(--ink-2); font-weight: 600; }
+h3 { font-size: 1rem; margin: 0 0 4px; }
 footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
@@ -183,6 +223,9 @@ footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
     <p class="sub">Industry credentials earned by North Carolina Career and Technical Education (CTE) students in
       <span data-fill="report_year"></span>, linked through their courses to occupations, and compared with each
       occupation's yearly job openings in the NC 2024-2034 outlook.</p>
+    <p class="sub">New here? Start with <a href="#walkthrough">one occupation, step by step</a>, which follows a single
+      job from the classroom to its job outlook. <a href="#glossary">What each number means</a> explains every term
+      with an example.</p>
   </header>
 
   <!-- ===================== HEADLINE NUMBERS ===================== -->
@@ -204,6 +247,10 @@ footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
       <select id="f-program"><option value="">All program areas</option></select>
     </div>
     <div>
+      <label for="f-area">Job area</label>
+      <select id="f-area"><option value="">All job areas</option></select>
+    </div>
+    <div>
       <label for="f-credential">Credential</label>
       <input type="text" id="f-credential" list="credential-list" placeholder="All credentials" autocomplete="off">
       <datalist id="credential-list"></datalist>
@@ -223,38 +270,43 @@ footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
     <div><button type="button" class="reset" id="reset">Reset filters</button></div>
   </section>
 
-  <!-- ===================== PROGRAM AND CREDENTIAL CHARTS ===================== -->
+  <!-- ===================== STEP-BY-STEP EXAMPLE ===================== -->
+  <section class="card" id="walkthrough">
+    <h2>One occupation, step by step</h2>
+    <p class="note" id="walk-note"></p>
+    <div class="try" id="walk-try"></div>
+    <ol class="steps" id="walk-steps"></ol>
+  </section>
+
+  <!-- ===================== PROGRAM AND JOB AREA CHARTS ===================== -->
   <div class="grid-2 section-gap">
     <section class="card">
       <h2>Credentials earned by program area</h2>
-      <p class="note">Click a bar to filter by that program area.</p>
+      <p class="note">Program areas are the CTE subjects courses belong to. Click a bar to filter by that program area.</p>
       <div class="chart" id="chart-program"></div>
+      <p class="example" id="ex-program"></p>
     </section>
     <section class="card">
-      <h2>Credentials earned vs. students who could earn them</h2>
-      <p class="note">One dot per credential in a course. Dots near the line were earned by most students who could.
-        Click a dot to pick that credential.</p>
-      <div class="legend" id="tier-legend"></div>
-      <div class="chart" id="chart-credentials"></div>
-      <details>
-        <summary>Show as a table</summary>
-        <div class="table-wrap" id="table-credentials"></div>
-      </details>
+      <h2>Credentials per 100 openings by job area</h2>
+      <p class="note">Job areas group occupations by the first two digits of their code. The openings are only for the
+        occupations CTE courses link to. Click a bar to filter by that job area.</p>
+      <div class="chart" id="chart-area"></div>
+      <p class="example" id="ex-area"></p>
     </section>
   </div>
 
-  <!-- ===================== OCCUPATION CHARTS ===================== -->
+  <!-- ===================== QUADRANT: OPENINGS VS CREDENTIALS ===================== -->
   <section class="card">
-    <div class="chart-head">
-      <div>
-        <h2>Credentials vs. job openings by occupation</h2>
-        <p class="note">One dot per occupation. Dots below the line have fewer credentials than yearly openings.
-          Click a dot to pick that occupation. <span id="soc-missing"></span></p>
-      </div>
-    </div>
+    <h2>Job openings vs. credentials earned, colored by median pay</h2>
+    <p class="note">One dot per occupation. The dashed lines mark the middle (median) occupation on each axis, which
+      splits the chart into four groups. Click a dot to pick that occupation. <span id="soc-missing"></span></p>
+    <div class="legend" id="wage-legend"></div>
     <div class="chart" id="chart-socs"></div>
+    <div class="quad-key" id="quad-key"></div>
+    <p class="example" id="ex-socs"></p>
   </section>
 
+  <!-- ===================== GAP RANKING ===================== -->
   <section class="card">
     <div class="chart-head">
       <div>
@@ -267,9 +319,24 @@ footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
       </div>
     </div>
     <div class="chart" id="chart-gap"></div>
+    <p class="example" id="ex-gap"></p>
     <details>
       <summary>Show every occupation as a table</summary>
       <div class="table-wrap" id="table-socs"></div>
+    </details>
+  </section>
+
+  <!-- ===================== CREDENTIAL SCATTER ===================== -->
+  <section class="card">
+    <h2>Credentials earned vs. students who could earn them</h2>
+    <p class="note">One dot per credential in a course. Dots near the line were earned by most students who could.
+      Click a dot to pick that credential.</p>
+    <div class="legend" id="tier-legend"></div>
+    <div class="chart" id="chart-credentials"></div>
+    <p class="example" id="ex-credentials"></p>
+    <details>
+      <summary>Show as a table</summary>
+      <div class="table-wrap" id="table-credentials"></div>
     </details>
   </section>
 
@@ -277,6 +344,13 @@ footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
   <section class="card" id="details" aria-live="polite">
     <h2>Details</h2>
     <div id="details-body"></div>
+  </section>
+
+  <!-- ===================== GLOSSARY ===================== -->
+  <section class="card" id="glossary">
+    <h2>What each number means</h2>
+    <p class="note" id="gloss-note"></p>
+    <div class="table-wrap" style="max-height:none"><table id="gloss-table"></table></div>
   </section>
 
   <!-- ===================== NOTES ===================== -->
@@ -335,11 +409,42 @@ const socByLabel = new Map(D.occupations.filter(o => o.soc_code !== NO_SOC).map(
 const credentialNames = [...new Set(D.credentials.map(c => c.credential_name))].sort((a, b) => a.localeCompare(b));
 const programs = [...new Set(D.credentials.map(c => c.program_area))].sort();
 
+// Job areas: the 2-digit major groups of the federal SOC system (soc_code "47-2111" is in area "47")
+const SOC_AREAS = {
+  "11": "Management", "13": "Business and Financial Operations", "15": "Computer and Mathematical",
+  "17": "Architecture and Engineering", "19": "Life, Physical, and Social Science", "21": "Community and Social Service",
+  "23": "Legal", "25": "Educational Instruction and Library", "27": "Arts, Design, Entertainment, Sports, and Media",
+  "29": "Healthcare Practitioners and Technical", "31": "Healthcare Support", "33": "Protective Service",
+  "35": "Food Preparation and Serving", "37": "Building and Grounds Cleaning and Maintenance",
+  "39": "Personal Care and Service", "41": "Sales", "43": "Office and Administrative Support",
+  "45": "Farming, Fishing, and Forestry", "47": "Construction and Extraction", "49": "Installation, Maintenance, and Repair",
+  "51": "Production", "53": "Transportation and Material Moving", "55": "Military Specific",
+};
+const socArea = code => code.slice(0, 2);
+const areaName = a => SOC_AREAS[a] ?? a;
+const areas = [...new Set(D.occupations.map(o => socArea(o.soc_code)))].filter(a => SOC_AREAS[a]).sort();
+const courseAreas = new Map();     // course_code -> Set of job areas it links to
+for (const l of D.links) {
+  if (l.soc_code === NO_SOC) continue;
+  if (!courseAreas.has(l.course_code)) courseAreas.set(l.course_code, new Set());
+  courseAreas.get(l.course_code).add(socArea(l.soc_code));
+}
+
+// Occupations offered as examples in the step-by-step section (the first is the default)
+const EXAMPLES = ["47-2111", "49-3023", "35-2014", "15-1252"].filter(s => socInfo.has(s) && coursesBySoc.has(s));
+
+// Median wage groups for the dot colors (lower pay = lighter)
+const WAGE_BINS = [
+  { max: 40000, label: "Under $40k" }, { max: 50000, label: "$40k–50k" }, { max: 60000, label: "$50k–60k" },
+  { max: 80000, label: "$60k–80k" }, { max: Infinity, label: "$80k or more" },
+];
+const wageBin = w => w == null ? null : WAGE_BINS.findIndex(b => w < b.max);
+
 // ---------------------------------------------------------------------------
 // FILTER STATE
 // ---------------------------------------------------------------------------
 const DEFAULT_TIERS = [1, 2, 3];   // Tier 0 (modules) off by default
-const state = { tiers: new Set(DEFAULT_TIERS), program: "", credential: "", soc: "", mode: "shared", gap: "low" };
+const state = { tiers: new Set(DEFAULT_TIERS), program: "", area: "", credential: "", soc: "", mode: "shared", gap: "low" };
 
 // ---------------------------------------------------------------------------
 // SMALL HELPERS
@@ -389,17 +494,20 @@ function rowsFor(skip = []) {
   return D.credentials.filter(c =>
     state.tiers.has(c.tier) &&
     (skip.includes("program") || !state.program || c.program_area === state.program) &&
+    (skip.includes("area") || !state.area || courseAreas.get(c.course_code)?.has(state.area)) &&
     (skip.includes("credential") || !state.credential || c.credential_name === state.credential) &&
     (skip.includes("soc") || !state.soc || coursesBySoc.get(state.soc)?.has(c.course_code))
   );
 }
 
 // Adds up credentials per occupation. shared = earned / number of the course's occupations.
-function socTotals(rows) {
+// Only occupations in the picked job area are kept, unless allAreas is true.
+function socTotals(rows, allAreas = false) {
   const totals = new Map();
   for (const c of rows) {
     for (const l of linksByCourse.get(c.course_code) || []) {
       if (l.soc_code === NO_SOC) continue;
+      if (!allAreas && state.area && socArea(l.soc_code) !== state.area) continue;
       const t = totals.get(l.soc_code) || { soc_code: l.soc_code, linked: 0, shared: 0, courses: new Set() };
       t.linked += earned(c);
       t.shared += earned(c) / l.course_soc_count;
@@ -411,7 +519,8 @@ function socTotals(rows) {
     const o = socInfo.get(t.soc_code) || {};
     const count = t[state.mode];
     const openings = o.average_annual_openings;
-    return { ...t, count, openings, title: o.soc_title, per100: openings ? count / openings * 100 : null };
+    return { ...t, count, openings, title: o.soc_title, wage: o.annual_median_wage,
+             per100: openings ? count / openings * 100 : null };
   });
 }
 
@@ -467,6 +576,63 @@ function drawPrograms() {
     g.addEventListener("mousemove", e => showTip(`<b>${esc(s.p)}</b>${tipRow("Credentials earned", fmt(s.v))}`, e.clientX, e.clientY));
     g.addEventListener("mouseleave", hideTip);
   });
+  // Example: the picked program area, else the biggest one
+  const ex = sums.find(s => s.p === state.program) || sums[0];
+  const exRows = rows.filter(c => c.program_area === ex?.p);
+  const top = [...exRows].sort((a, b) => earned(b) - earned(a))[0];
+  document.getElementById("ex-program").innerHTML = !top ? "" :
+    `<b>For example:</b> students in ${esc(ex.p)} courses earned ${fmt(ex.v)} credentials in ` +
+    `${fmt(new Set(exRows.map(c => c.course_code)).size)} courses. The most earned was ${esc(top.credential_name)} ` +
+    `in ${esc(top.course_code + " " + top.course_name)}: ${fmt(earned(top))}.`;
+}
+
+// ---------------------------------------------------------------------------
+// CHART: credentials per 100 openings by job area (horizontal bars)
+// ---------------------------------------------------------------------------
+function drawAreas() {
+  const box = document.getElementById("chart-area");
+  const totals = socTotals(rowsFor(["area"]), true).filter(t => t.openings);
+  const sums = areas.map(a => {
+    const inArea = totals.filter(t => socArea(t.soc_code) === a);
+    const count = inArea.reduce((s, t) => s + t.count, 0), openings = inArea.reduce((s, t) => s + t.openings, 0);
+    return { a, count, openings, socs: inArea.length, per100: openings ? count / openings * 100 : null };
+  }).filter(s => s.socs).sort((x, y) => x.per100 - y.per100);
+  box.innerHTML = "";
+  if (!sums.length) { box.innerHTML = `<p class="empty">No job areas match the filters.</p>`; return; }
+  const W = Math.max(box.clientWidth, 280);
+  const L = barLayout(W, 28, Math.min(210, W * 0.45), Math.min(220, W * 0.5));
+  const rowH = L.rowH, labelW = L.labelW, barW = Math.max(40, L.barW);
+  const H = sums.length * rowH + 4;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Credentials per 100 openings by job area" }, box);
+  const max = Math.max(1, ...sums.map(s => s.per100));
+  if (!L.narrow) el("line", { x1: labelW, x2: labelW, y1: 0, y2: H, class: "baseline" }, svg);
+  sums.forEach((s, i) => {
+    const y = i * rowH, name = areaName(s.a);
+    const g = el("g", { class: "clickable", tabindex: 0, role: "button",
+                        "aria-label": `${name}: ${fmt1(s.per100)} credentials per 100 openings, ${gapLabel(s.per100)}` }, svg);
+    el("rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }, g);
+    const limit = L.narrow ? 52 : 30;
+    L.label(g, y, name.length > limit ? name.slice(0, limit - 1) + "…" : name);
+    const w = Math.max(s.per100 / max * barW, s.per100 > 0 ? 2 : 0);
+    const picked = !state.area || state.area === s.a;
+    el("rect", { x: labelW, y: y + L.barY, width: w, height: L.barH, rx: 3, fill: picked ? "var(--mark)" : "var(--mark-dim)" }, g);
+    text(g, labelW + w + 6, y + L.barY + L.barH / 2 + 4, `${fmt1(s.per100)} · ${gapLabel(s.per100)}`, "bar-value");
+    const pick = () => { state.area = state.area === s.a ? "" : s.a; syncControls(); render(); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    g.addEventListener("mousemove", e => showTip(`<b>${esc(name)}</b>Job area ${s.a}` +
+      tipRow("Occupations linked", s.socs) + tipRow("Openings a year", fmt(s.openings)) +
+      tipRow(state.mode === "shared" ? "Credentials (shared)" : "Credentials (linked)", fmt1(s.count)) +
+      tipRow("Per 100 openings", fmt1(s.per100)), e.clientX, e.clientY));
+    g.addEventListener("mouseleave", hideTip);
+  });
+  // Example: the picked job area, else the example occupation's area
+  const exSoc = exampleSoc(totals);
+  const ex = sums.find(s => s.a === state.area) || sums.find(s => exSoc && s.a === socArea(exSoc.soc_code)) || sums[0];
+  document.getElementById("ex-area").innerHTML =
+    `<b>For example:</b> ${esc(areaName(ex.a))} (codes starting ${ex.a}-) has ${ex.socs} occupation${ex.socs === 1 ? "" : "s"} ` +
+    `linked to CTE courses, with ${fmt(ex.openings)} openings a year between them and ${fmt1(ex.count)} ${countWord()}. ` +
+    `${fmt1(ex.count)} ÷ ${fmt(ex.openings)} × 100 = <b>${fmt1(ex.per100)} per 100 openings</b> (${gapLabel(ex.per100).toLowerCase()}).`;
 }
 
 // ---------------------------------------------------------------------------
@@ -511,12 +677,29 @@ function scatter(box, points, opts) {
     if (W >= 560 && opts.belowLabel) text(svg, m.left + iw - 4, m.top + ih - 28, opts.belowLabel, "ref-label", "end");
   }
 
+  // Quadrant lines (dashed) at opts.quadrant = {x, y}, with a short name in each corner on wide screens
+  if (opts.quadrant) {
+    const qx = xs(opts.quadrant.x), qy = ys(opts.quadrant.y);
+    el("line", { x1: qx, x2: qx, y1: m.top, y2: m.top + ih, class: "quad-line" }, svg);
+    el("line", { x1: m.left, x2: m.left + iw, y1: qy, y2: qy, class: "quad-line" }, svg);
+    if (W >= 560 && opts.corners) {
+      const [tl, tr, bl, br] = opts.corners;
+      text(svg, m.left + 6, m.top + 12, tl, "ref-label", "start");
+      text(svg, m.left + iw - 4, m.top + 12, tr, "ref-label", "end");
+      text(svg, m.left + 6, m.top + ih - 8, bl, "ref-label", "start");
+      text(svg, m.left + iw - 4, m.top + ih - 8, br, "ref-label", "end");
+    }
+  }
+
   // Dots: picked ones drawn last so they sit on top
   const placed = points.map(p => ({ ...p, cx: xs(p.x), cy: ys(p.y) }))
     .sort((a, b) => (a.picked ? 1 : 0) - (b.picked ? 1 : 0));
   for (const p of placed) {
     const c = el("circle", { cx: p.cx, cy: p.cy, r: p.r || 4.5, fill: p.color, class: "dot", tabindex: 0,
                              "aria-label": p.label }, svg);
+    if (p.hollow) c.setAttribute("style", `fill: var(--surface); stroke: var(--ink-2); stroke-width: 1.5`);
+    if (p.dim) c.setAttribute("opacity", 0.2);
+    if (p.picked && opts.pickRing) c.setAttribute("style", `stroke: var(--ink); stroke-width: 2.5` + (p.hollow ? "; fill: var(--surface)" : ""));
     c.addEventListener("focus", () => { const r = c.getBoundingClientRect(); showTip(p.html, r.right, r.bottom); });
     c.addEventListener("blur", hideTip);
     c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onPick(); } });
@@ -564,6 +747,15 @@ function drawCredentials() {
     xTitle: "Students who could earn it", yTitle: "Credentials earned",
     refLine: "Line: every student who could earn it did", sameScale: true, height: 320,
   });
+  // Example: the picked credential, else the most earned one
+  const ex = rows.filter(c => c.credential_name === state.credential).sort((a, b) => earned(b) - earned(a))[0] ||
+    [...rows].sort((a, b) => earned(b) - earned(a))[0];
+  document.getElementById("ex-credentials").innerHTML = !ex ? "" :
+    `<b>For example:</b> ${esc(ex.credential_name)} in ${esc(ex.course_code + " " + ex.course_name)} is ` +
+    `${esc(ex.tier_name)} (${esc(ex.tier_level)}). ${fmt(ex.potential)} students took the course and could earn it, and ` +
+    `${fmt(earned(ex))} did (${ex.potential ? Math.round(earned(ex) / ex.potential * 100) : 0}%). Its dot sits ` +
+    `${fmt(ex.potential)} across and ${fmt(earned(ex))} up.`;
+
   // Table view
   const sorted = [...rowsFor()].sort((a, b) => earned(b) - earned(a));
   document.getElementById("table-credentials").innerHTML = sorted.length ? `<table><thead><tr>
@@ -585,27 +777,75 @@ function socTip(t) {
 }
 function pickSoc(code) { state.soc = state.soc === code ? "" : code; syncControls(); render(); }
 
+// The four groups of the quadrant chart, in chart order: top left, top right, bottom left, bottom right
+const QUADS = [
+  { key: "tl", short: "Fewer openings · more credentials", name: "Credentials may outnumber jobs" },
+  { key: "tr", short: "More openings · more credentials", name: "Busy on both sides" },
+  { key: "bl", short: "Fewer openings · fewer credentials", name: "Smaller on both sides" },
+  { key: "br", short: "More openings · fewer credentials", name: "Biggest need" },
+];
+const median = vals => {
+  const v = [...vals].sort((a, b) => a - b), n = v.length;
+  return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0;
+};
+let quadSplit = { x: 0, y: 0 };   // kept for the step-by-step section
+// "More" means above the middle; an occupation exactly on a line counts as "fewer"
+const quadOf = t => QUADS[(t.count > quadSplit.y ? 0 : 2) + (t.openings > quadSplit.x ? 1 : 0)];
+// Plain words for where an occupation sits against the middle lines
+function quadWords(t) {
+  const rel = (a, b, noun) => a > b ? `more ${noun} than` : a < b ? `fewer ${noun} than` : `the same number of ${noun} as`;
+  // Compare credentials as shown (rounded), so the words match the numbers on screen
+  const yRel = rel(+fmt1(t.count).replace(/,/g, ""), +fmt1(quadSplit.y).replace(/,/g, ""), "credentials");
+  const xRel = rel(t.openings, quadSplit.x, "openings");
+  const tie = (xRel + yRel).includes("same") ? " (a dot exactly on a line counts as fewer)" : "";
+  return `It has ${xRel} the middle occupation (${fmt(quadSplit.x)}) and ${yRel} the middle occupation ` +
+    `(${fmt1(quadSplit.y)}), so its dot is in the <b>${quadOf(t).name.toLowerCase()}</b> group${tie}.`;
+}
+const wageColor = w => wageBin(w) == null ? null : `var(--wage-${wageBin(w)})`;
+
+// The occupation used for "for example" lines: the picked one, else the first example that is shown
+function exampleSoc(totals) {
+  const shown = totals.filter(t => t.openings);
+  return shown.find(t => t.soc_code === state.soc) ||
+    EXAMPLES.map(s => shown.find(t => t.soc_code === s)).find(Boolean) ||
+    [...shown].sort((a, b) => b.openings - a.openings)[0];
+}
+const countWord = () => state.mode === "shared" ? "credentials (shared)" : "credentials (linked)";
+
 function drawSocs(totals) {
   const shown = totals.filter(t => t.openings);
   const missing = totals.length - shown.length;
   document.getElementById("soc-missing").textContent = missing
     ? `${missing} linked occupation${missing > 1 ? "s have" : " has"} no published openings and ${missing > 1 ? "are" : "is"} not shown.` : "";
+  quadSplit = { x: median(shown.map(t => t.openings)), y: median(shown.map(t => t.count)) };
   const pts = shown.map(t => {
-    const picked = state.soc === t.soc_code;
+    const picked = state.soc === t.soc_code, color = wageColor(t.wage);
     return {
-      x: t.openings, y: t.count, picked, r: picked ? 6.5 : 4.5,
-      color: picked ? "var(--pick)" : (state.soc ? "var(--mark-dim)" : "var(--mark)"),
-      label: `${t.title}: ${fmt(t.openings)} openings, ${fmt1(t.count)} credentials`,
-      html: socTip(t), onPick: () => pickSoc(t.soc_code),
+      x: t.openings, y: t.count, picked, r: picked ? 7 : 5, dim: state.soc && !picked,
+      color: color ?? "var(--surface)", hollow: !color,
+      label: `${t.title}: ${fmt(t.openings)} openings, ${fmt1(t.count)} credentials, median pay ${money(t.wage)}`,
+      html: socTip(t) + tipRow("Median pay", money(t.wage)) + tipRow("Group", quadOf(t).name),
+      onPick: () => pickSoc(t.soc_code),
     };
   });
   scatter(document.getElementById("chart-socs"), pts, {
-    label: "Scatter plot of credentials against yearly job openings, one dot per occupation",
+    label: "Quadrant chart of yearly job openings against credentials earned, one dot per occupation, colored by median pay",
     xTitle: "Job openings a year (log scale)",
     yTitle: state.mode === "shared" ? "Credentials earned, shared (log scale)" : "Credentials earned, linked (log scale)",
-    refLine: "↖ Above the line: more credentials than openings",
-    belowLabel: "Below the line: fewer credentials than openings ↘", sameScale: true, height: 380,
+    quadrant: quadSplit, corners: QUADS.map(q => q.short), pickRing: true, height: 420,
   });
+
+  // Key: what each group means and how many occupations are in it
+  const n = Object.fromEntries(QUADS.map(q => [q.key, shown.filter(t => quadOf(t) === q).length]));
+  document.getElementById("quad-key").innerHTML = QUADS.map(q =>
+    `<div><b>${q.name}</b> · ${n[q.key]} occupation${n[q.key] === 1 ? "" : "s"}<br>${q.short}</div>`).join("");
+
+  const ex = exampleSoc(totals);
+  document.getElementById("ex-socs").innerHTML = !ex ? "" :
+    `<b>For example:</b> ${esc(ex.title)} has ${fmt(ex.openings)} openings a year and ${fmt1(ex.count)} ${countWord()}. ` +
+    quadWords(ex) + " " +
+    (ex.wage == null ? "It has no published median pay, so its dot is hollow." :
+      `Its color shows median pay of ${money(ex.wage)} a year (${WAGE_BINS[wageBin(ex.wage)].label}).`);
 }
 
 // ---------------------------------------------------------------------------
@@ -642,6 +882,12 @@ function drawGap(totals) {
     g.addEventListener("mousemove", e => showTip(socTip(t), e.clientX, e.clientY));
     g.addEventListener("mouseleave", hideTip);
   });
+
+  const ex = exampleSoc(totals);
+  document.getElementById("ex-gap").innerHTML = !ex ? "" :
+    `<b>For example:</b> ${esc(ex.title)} has ${fmt1(ex.count)} ${countWord()} and ${fmt(ex.openings)} openings a year. ` +
+    `${fmt1(ex.count)} ÷ ${fmt(ex.openings)} × 100 = <b>${fmt1(ex.per100)} per 100 openings</b>, so it is labeled ` +
+    `“${gapLabel(ex.per100)}”. (Under 25 is a large gap, 25 to 100 is close, over 100 means more credentials than openings.)`;
 
   // Table of every occupation (sortable)
   drawSocTable(totals);
@@ -713,6 +959,120 @@ function drawDetails() {
 }
 
 // ---------------------------------------------------------------------------
+// STEP-BY-STEP EXAMPLE and GLOSSARY
+// Follows one occupation (the picked one, else the first example) from its
+// courses to its job outlook. Uses only the tier filter and the count mode,
+// so every step can be checked by hand.
+// ---------------------------------------------------------------------------
+function drawWalkthrough() {
+  const code = state.soc || EXAMPLES[0];
+  const o = socInfo.get(code);
+  const share = c => linksByCourse.get(c.course_code).find(l => l.soc_code === code).course_soc_count;
+  const rows = D.credentials.filter(c => state.tiers.has(c.tier) && coursesBySoc.get(code)?.has(c.course_code))
+    .sort((a, b) => earned(b) - earned(a));
+  const linked = rows.reduce((s, c) => s + earned(c), 0);
+  const shared = rows.reduce((s, c) => s + earned(c) / share(c), 0);
+  const count = state.mode === "shared" ? shared : linked;
+  const openings = o.average_annual_openings;
+  const per100 = openings ? count / openings * 100 : null;
+
+  // Group by program area and by course
+  const byProgram = new Map(), byCourse = new Map();
+  for (const c of rows) {
+    byProgram.set(c.program_area, (byProgram.get(c.program_area) || 0) + earned(c));
+    const k = c.course_code;
+    if (!byCourse.has(k)) byCourse.set(k, { code: k, name: c.course_name, program: c.program_area, earned: 0, n: share(c) });
+    byCourse.get(k).earned += earned(c);
+  }
+  const progList = [...byProgram].sort((a, b) => b[1] - a[1]);
+  const courseList = [...byCourse.values()].sort((a, b) => a.code.localeCompare(b.code));
+  const top = rows[0];
+
+  document.getElementById("walk-note").textContent = state.soc
+    ? "Showing the occupation you picked. Counts use the tiers turned on in the filters."
+    : "Showing an example. Pick any occupation (in the filters, or by clicking a dot or bar) to follow it instead. Counts use the tiers turned on in the filters.";
+  document.getElementById("walk-try").innerHTML = "Try: " + EXAMPLES.map(s =>
+    `<button type="button" data-example="${s}" aria-pressed="${state.soc === s}">${esc(socInfo.get(s).soc_title)}</button>`).join("");
+  document.querySelectorAll("[data-example]").forEach(b => b.addEventListener("click", () => pickSoc(b.dataset.example)));
+
+  const step = (what, sub, val) => `<li><div class="what">${what}<span>${sub}</span></div><div class="val">${val}</div></li>`;
+  const list = (items, more) => `<ul>${items.join("")}${more > 0 ? `<li class="note">and ${more} more</li>` : ""}</ul>`;
+  const growth = o.annual_growth_pct == null ? "–" : o.annual_growth_pct.toFixed(2) + "% a year";
+  const fewCred = rows.length === 0;
+
+  document.getElementById("walk-steps").innerHTML = [
+    step("Occupation", "A job, with its federal SOC code",
+      `<b>${esc(o.soc_title)}</b> · ${code}`),
+    step("Job area", "The family of jobs it belongs to: the first two digits of the code",
+      `${socArea(code)} · ${esc(areaName(socArea(code)))}`),
+    step("Program areas", "The CTE subjects that teach courses leading to it",
+      fewCred ? `<span class="empty">No credentials in these courses match the tier filter.</span>`
+        : list(progList.map(([p, v]) => `<li>${esc(p)}: ${fmt(v)} credentials earned</li>`))),
+    step("Courses", "The state crosswalk links these courses to this occupation (and to others)",
+      list([...coursesBySoc.get(code)].sort().map(k => {
+        const c = byCourse.get(k);
+        const n = linksByCourse.get(k).find(l => l.soc_code === code).course_soc_count;
+        const name = c ? c.name : (D.credentials.find(x => x.course_code === k)?.course_name ?? "");
+        return `<li>${k} ${esc(name)} <span class="note">· leads to ${n} occupation${n === 1 ? "" : "s"}</span></li>`;
+      }))),
+    step("Credentials earned", "What students earned in those courses in " + esc(D.report_year),
+      fewCred ? `<span class="empty">None match the tier filter.</span>` :
+      list(rows.slice(0, 6).map(c => `<li>${esc(c.credential_name)} <span class="note">(${c.course_code}, ${esc(c.tier_name)})</span>: ${c.credentials_earned == null ? "not reported" : fmt(c.credentials_earned)}</li>`),
+        rows.length - 6) + `<div style="margin-top:4px">Total: <b>${fmt(linked)}</b> credentials</div>`),
+    step("Shared count", "A course that leads to several occupations splits its credentials among them",
+      fewCred ? "–" :
+      `Linked (full count): <b>${fmt(linked)}</b> · Shared: <b>${fmt1(shared)}</b><br>
+       <span class="note">For example, ${esc(top.credential_name)} has ${fmt(earned(top))} earned in ${top.course_code},
+       which leads to ${share(top)} occupations, so ${fmt(earned(top))} ÷ ${share(top)} = ${fmt1(earned(top) / share(top))} count here.</span>`),
+    step("Job outlook", "NC projections for 2024 to 2034",
+      `<ul><li>${fmt(o.employment_2024)} jobs in 2024 → ${fmt(o.employment_2034)} in 2034 (${growth})</li>
+        <li><b>${fmt(openings)}</b> openings a year, from new jobs plus people retiring or changing jobs</li>
+        <li>Median pay: ${money(o.annual_median_wage)} a year</li>
+        <li>Typical education: ${esc(o.education ?? "–")}</li></ul>`),
+    step("Result", "Credentials per 100 openings, and its group in the quadrant chart",
+      openings == null ? "No published openings, so there is no comparison." :
+      `${fmt1(count)} ${countWord()} ÷ ${fmt(openings)} openings × 100 = <b>${fmt1(per100)} per 100 openings</b>:
+       “${gapLabel(per100)}”.<br>In the quadrant chart: ${quadWords({ count, openings })}`),
+  ].join("");
+
+  drawGlossary(code, rows, { linked, shared, share });
+}
+
+function drawGlossary(code, rows, w) {
+  const o = socInfo.get(code), c = rows[0];
+  // An example where awards (modules) are higher than full credentials
+  const aw = rows.find(r => r.awards_earned > earned(r)) ||
+    [...D.credentials].filter(r => state.tiers.has(r.tier)).sort((a, b) => (b.awards_earned - earned(b)) - (a.awards_earned - earned(a)))[0];
+  const openings = o.average_annual_openings;
+  const t = [
+    ["Program area", "The CTE subject a course belongs to.", c ? esc(c.program_area) : "–"],
+    ["Course", "A CTE class, with a 4-character state code.", c ? `${c.course_code} ${esc(c.course_name)}` : "–"],
+    ["Credential", "An industry certification a student can earn in a course.", c ? esc(c.credential_name) : "–"],
+    ["Tier", "The state's rating of a credential, from Tier 1 (entry) to Tier 3. Tier 0 is NCCER modules, not full credentials.",
+      c ? `${esc(c.tier_name)} · ${esc(c.tier_level)}` : "–"],
+    ["Credentials earned", "Full credentials students earned in the course in " + esc(D.report_year) + ".",
+      c ? `${fmt(earned(c))} students earned ${esc(c.credential_name)} in ${c.course_code}` : "–"],
+    ["Students who could earn it", "Students in the course who could have earned the credential.",
+      c ? `${fmt(c.potential)} could earn it, so ${c.potential ? Math.round(earned(c) / c.potential * 100) : 0}% did` : "–"],
+    ["Awards", "Every award counted, including single modules of a multi-part credential, so it is often higher than credentials earned.",
+      aw ? `${esc(aw.credential_name)} in ${aw.course_code}: ${fmt(earned(aw))} full credentials, ${fmt(aw.awards_earned)} awards` : "–"],
+    ["Occupation (SOC code)", "A job, coded by the federal Standard Occupational Classification.", `${esc(o.soc_title)} · ${code}`],
+    ["Job area", "The first two digits of the SOC code: a family of related jobs.", `${socArea(code)} · ${esc(areaName(socArea(code)))}`],
+    ["Openings a year", "The average yearly job openings in NC from 2024 to 2034: new jobs plus people retiring or changing jobs.", fmt(openings)],
+    ["Median pay", "Half of the workers in the occupation earn more than this, half less.", money(o.annual_median_wage)],
+    ["Linked count", "Every credential earned in a course that leads to the occupation, counted in full.",
+      `${fmt(w.linked)} credentials link to ${esc(o.soc_title)}`],
+    ["Shared count", "Each credential split evenly across the occupations its course leads to, so the shares add up to the real total.",
+      c ? `${fmt(earned(c))} ÷ ${w.share(c)} occupations = ${fmt1(earned(c) / w.share(c))} for ${esc(c.credential_name)}; ${fmt1(w.shared)} in all` : "–"],
+    ["Credentials per 100 openings", "Credentials divided by openings, times 100. Under 25 is a large gap, 25 to 100 is close, over 100 means more credentials than openings.",
+      openings ? `${fmt1(state.mode === "shared" ? w.shared : w.linked)} ÷ ${fmt(openings)} × 100 = ${fmt1((state.mode === "shared" ? w.shared : w.linked) / openings * 100)}` : "–"],
+  ];
+  document.getElementById("gloss-note").textContent = `Each example uses ${o.soc_title}, the occupation in the step-by-step section.`;
+  document.getElementById("gloss-table").innerHTML = `<thead><tr><th>Term</th><th>What it means</th><th>Example</th></tr></thead><tbody>` +
+    t.map(([a, b, ex]) => `<tr><td><b>${a}</b></td><td>${b}</td><td>${ex}</td></tr>`).join("") + "</tbody>";
+}
+
+// ---------------------------------------------------------------------------
 // HEADLINE NUMBERS
 // ---------------------------------------------------------------------------
 function drawTiles() {
@@ -743,9 +1103,15 @@ function setupControls() {
     chips.appendChild(b);
     legend.insertAdjacentHTML("beforeend", `<span><span class="swatch" style="background:${tierColor(t.tier)}"></span>${t.tier_name}</span>`);
   }
+  document.getElementById("wage-legend").innerHTML = "<span>Median pay:</span>" + WAGE_BINS.map((b, i) =>
+    `<span><span class="swatch" style="background:var(--wage-${i})"></span>${b.label}</span>`).join("") +
+    `<span><span class="swatch hollow"></span>Not published</span>`;
   const prog = document.getElementById("f-program");
   programs.forEach(p => prog.insertAdjacentHTML("beforeend", `<option>${esc(p)}</option>`));
   prog.addEventListener("change", () => { state.program = prog.value; render(); });
+  const area = document.getElementById("f-area");
+  areas.forEach(a => area.insertAdjacentHTML("beforeend", `<option value="${a}">${a} · ${esc(areaName(a))}</option>`));
+  area.addEventListener("change", () => { state.area = area.value; render(); });
   document.getElementById("credential-list").innerHTML = credentialNames.map(n => `<option value="${esc(n)}">`).join("");
   document.getElementById("soc-list").innerHTML = [...socByLabel.keys()].sort().map(n => `<option value="${esc(n)}">`).join("");
   const cred = document.getElementById("f-credential"), soc = document.getElementById("f-soc");
@@ -760,7 +1126,7 @@ function setupControls() {
   document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; syncControls(); render(); }));
   document.querySelectorAll("[data-gap]").forEach(b => b.addEventListener("click", () => { state.gap = b.dataset.gap; syncControls(); render(); }));
   document.getElementById("reset").addEventListener("click", () => {
-    Object.assign(state, { tiers: new Set(DEFAULT_TIERS), program: "", credential: "", soc: "", mode: "shared" });
+    Object.assign(state, { tiers: new Set(DEFAULT_TIERS), program: "", area: "", credential: "", soc: "", mode: "shared" });
     syncControls(); render();
   });
 }
@@ -769,6 +1135,7 @@ function setupControls() {
 function syncControls() {
   document.querySelectorAll("#tier-chips .chip").forEach(b => b.setAttribute("aria-pressed", state.tiers.has(+b.dataset.tier)));
   document.getElementById("f-program").value = state.program;
+  document.getElementById("f-area").value = state.area;
   document.getElementById("f-credential").value = state.credential;
   document.getElementById("f-soc").value = state.soc ? socLabel(state.soc) : "";
   document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
@@ -780,9 +1147,11 @@ function render() {
   const totals = socTotals(rowsFor(["soc"]));
   drawTiles();
   drawPrograms();
-  drawCredentials();
-  drawSocs(totals);
+  drawAreas();
+  drawSocs(totals);      // before the step-by-step section, which uses its quadrant lines
   drawGap(totals);
+  drawCredentials();
+  drawWalkthrough();
   drawDetails();
 }
 
