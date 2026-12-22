@@ -155,3 +155,7 @@ if awards != expected:
 )
 
 print(f"Saved {spark.table(TARGET).count()} rows to {TARGET}")
+
+# COMMAND ----------
+
+display(df)

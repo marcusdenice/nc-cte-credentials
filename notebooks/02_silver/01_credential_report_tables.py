@@ -249,24 +249,6 @@ save(df, name)
 
 # COMMAND ----------
 
-display(df)
-
-# COMMAND ----------
-
-# Table 3: the tier of each credential in each course
-name = "table_03_credentials_by_tier"
-df = spark.table(f"{BRONZE}.{name}").select(
-    F.col("credential_tier").cast("int").alias("credential_tier"),
-    "program_area",
-    course_code().alias("course_code"),
-    course_name().alias("course_name"),
-    "credential_name",
-    *AUDIT,
-)
-save(df, name)
-
-# COMMAND ----------
-
 # Table 4: each student group's share of enrollment and of credentials earned (percentages)
 name = "table_04_attainment_by_student_group"
 pct_columns = [
