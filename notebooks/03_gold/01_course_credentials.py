@@ -93,10 +93,6 @@ grouped = (
 
 # COMMAND ----------
 
-display(grouped)
-
-# COMMAND ----------
-
 # Step 2: add the tier and the program area.
 #
 # Credentials named like "NC NCCER Module..." that have no tier assigned
@@ -156,7 +152,3 @@ if awards != expected:
 )
 
 print(f"Saved {spark.table(TARGET).count()} rows to {TARGET}")
-
-# COMMAND ----------
-
-display(df)

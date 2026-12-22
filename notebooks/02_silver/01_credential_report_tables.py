@@ -202,7 +202,6 @@ df = spark.table(f"{BRONZE}.{name}").select(
     *AUDIT,
 )
 
-# ---- ADDED BY CLAUDE (2026-12-21): group IP21's FEMA modules under NIMS -------------------------
 # Table 2 groups IP21's 4 FEMA modules (IS-100, 200, 700, 800) under Emergency Medical Responder (EMR).
 # In IP11 the same modules make up National Incident Management System (NIMS), Table 3 lists NIMS and
 # EMR separately for IP21, and Table 11 already has EMR as its own credential.
@@ -215,7 +214,6 @@ df = (
     .withColumn("combined_credentials_earned",
         F.when(~is_ip21, F.col("combined_credentials_earned")))
 )
-# ---- END OF CLAUDE'S IP21 CHANGE ------------------------------------------------------------------
 df = fix_names(df, "combined_credential_name")
 save(df, name)
 
