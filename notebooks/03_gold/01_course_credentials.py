@@ -68,7 +68,7 @@ programs = spark.table(f"{SILVER}.table_01_credentials_by_course").select("cours
 # Credentials that are not in Table 2 keep their own name and count.
 #
 # KNOWN ISSUES:
-# HVACR and Plumbing modules (courses: IC31, IC32, IC33, IC51, IC52) are not in Table 2. So each module stays on its own. This is because it is not possible to determine unique students who earned all the modules for HVACR L1 in thte data. Addisionally, not all the modules required for higher levels of HVACR are earned by students currently.
+# HVACR and Plumbing modules (courses: IC31, IC32, IC33, IC51, IC52) are not in Table 2. So each module does not fall into a grouped credential. These modules stay on their own because it is not possible to determine unique students who earned all the modules for HVACR L1 in thte data. Additionally, not all the modules required for higher levels of HVACR are earned by students currently.
 #
 # National Incident Management System (NIMS) in course: IP21 has a blank credentials_earned. In table 2 the (DHS/FEMA) IS-100, 200, 700, & 800 modules map to Emergency Medical Responder (EMR) credentail which is already listed as it's own credential in table 11. The same modules for course IP11 map to the National Incident Management System credential. It is unclear if for IP21 the modules are an add-on for the EMR crednetial or improperly coded. The modules are left as is and not grouped for this reason.
 grouped = (
@@ -96,18 +96,28 @@ display(grouped)
 
 # COMMAND ----------
 
-# Step 2: add the tier and the program area. A credential with no match keeps a blank tier.
+# Step 2: add the tier and the program area.
 #
-# TO FIX: 20 rows are worded differently in Table 3, so their tier is blank.
-#         Example: "Autodesk Certified User Revit" is "Autodesk Certified User in Revit for Architectural Design".
-# TO FIX: Table 2 calls the IC42 credential "Electrical Trades I", but Table 3 calls it "Electrical Trades II",
-#         so its tier is blank and its name is wrong.
-# KNOWN ISSUE: the HVACR and Plumbing modules from Step 1 have a blank tier.
-# TO FIX: Expandable Baton Certification (IK49) is not in Table 3, so it has no tier.
+# Credentials named like "NC NCCER Module..." that have no tier assigned
+# in the report are given Tier 0. Their tier name and level then come
+# from the tier names table like every other tier.
+
 df = (
     grouped.withColumn("credential_key", match_key("credential_name"))
     .join(tiers, ["course_code", "credential_key"], "left")
-    .join(tier_names, "tier", "left")
+
+    # No tier, and the name starts with "NC NCCER Module" -> Tier 0.
+    # (?i) = ignore upper/lower case; ^ = must be at the start of the name.
+    # Every other row keeps the tier it already has (or stays empty).
+    .withColumn(
+        "tier",
+        F.when(
+            F.col("tier").isNull() & F.col("credential_name").rlike(r"(?i)^NC NCCER Module"),
+            F.lit(0),
+        ).otherwise(F.col("tier")),
+    )
+
+    .join(tier_names, "tier", "left")       # adds tier_name and tier_level, now including Tier 0
     .join(programs, "course_code", "left")
     .select(
         "program_area",
@@ -126,10 +136,6 @@ df = (
 
 # COMMAND ----------
 
-display(df)
-
-# COMMAND ----------
-
 # Checks: no repeated rows, and no awards lost or counted twice in the joins
 if df.count() != df.select("course_code", "credential_name").distinct().count():
     raise ValueError("Expected one row per course and credential")
@@ -141,25 +147,6 @@ if awards != expected:
 
 # COMMAND ----------
 
-# MAGIC %sql
-# MAGIC select distinct individual_credential_name from nc_cte.silver.table_02_individual_to_combined_credentials
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC select distinct course_code from nc_cte.silver.table_11_attainment_rate_by_course_and_credential
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC select * from nc_cte.silver.table_11_attainment_rate_by_course_and_credential
-
-# COMMAND ----------
-
-display(df)
-
-# COMMAND ----------
-
 (
     df.withColumn("gold_loaded_at", F.current_timestamp())
     .write.mode("overwrite")
@@ -168,8 +155,3 @@ display(df)
 )
 
 print(f"Saved {spark.table(TARGET).count()} rows to {TARGET}")
-
-# COMMAND ----------
-
-# TO FIX: the credentials with no tier. This list should shrink as the items above are fixed.
-display(spark.table(TARGET).where("tier IS NULL").orderBy("course_code", "credential_name"))

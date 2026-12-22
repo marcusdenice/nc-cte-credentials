@@ -67,6 +67,7 @@ def psu_code():
     """"Wake County Schools (920)" -> "920". Some codes have letters, like "00A", so it stays text."""
     return F.regexp_extract("public_school_unit", r"^(.*) \(([^)]+)\)$", 2)
 
+
 def credential_name(column):
     """Standardize credential names so they match across tables:
          - trim spaces at either end
@@ -75,6 +76,7 @@ def credential_name(column):
     name = F.trim(F.col(column))
     name = F.regexp_replace(name, r"^NCOSFM\s+FF\b", "NCOSFM - FF")
     return name
+
 
 # Audit columns: where each row came from in the PDF, and when it was loaded
 AUDIT = ["report_year", "source_file", "page_number", "row_on_page", F.col("loaded_at").alias("bronze_loaded_at")]
@@ -85,6 +87,47 @@ def save(df, table_name):
     df = df.withColumn("silver_loaded_at", F.current_timestamp())
     df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{SILVER}.{table_name}")
     print(f"{SILVER}.{table_name}: {df.count()} rows")
+
+
+# There are a few credential names in table 11 that differ from Table 3, so their tier will not join.
+# (course_code, report_name, table_03_name, note)
+NAME_FIXES = [
+    ("AA32", "Equine Management and Evaluation Certification", "NHJTCA Equine Management and Evaluation Certification", None),
+    ("AA41", "Elanco Veterinary Medical Applications", "Elanco Veterinary Medical Applications Certification", None),
+    ("BA20", "Intuit Quickbooks Certified User", "QuickBooks Online Certified User", None),
+    ("CD10", "Adobe Certified Professional - Visual Communication Using Adobe Photoshop", "Adobe Certified Professional - Visual Design Using Adobe Photoshop", "Table 11 uses the former name"),
+    ("CL28", "Adobe Certified Professional - Visual Communication Using Adobe Photoshop", "Adobe Certified Professional - Visual Design Using Adobe Photoshop", "Table 11 uses the former name"),
+    ("CS31", "SAS Certified Specialist Programming Fundamentals Using SAS 9.4", "SAS Certified Specialist Base Programming Using SAS 9.4", None),
+    ("FI23", "Autodesk Certified User Revit", "Autodesk Certified User in Revit for Architectural Design", None),
+    ("FN43", "Food Safety and Science Certification", "AMSA Food Safety and Science Certification", None),
+    ("IC42", "NC NCCER - Electrical Trades I", "NC NCCER - Electrical Trades II", "In Table 2; II matches the course name"),
+    ("IC62", "Autodesk Certified User Revit", "Autodesk Certified User in Revit for Architectural Design", None),
+    ("IC63", "Autodesk Certified Professional Revit", "Autodesk Certified Professional in Revit for Architectural Design", None),
+    ("ID11", "CFR 14 Part 107 UAS Remote Pilot Certification", "14 CFR Part 107 Small Unmanned Aircraft Systems (sUAS)", None),
+    ("IM61", "S/P2 Welding Safety and Pollution Prevention", "S/P2 Welding", None),
+    ("IP11", "Law and Public Safety Introductory Competency", "Law and Public Safety Introductory Level Competency", None),
+    ("IP12", "National Basic 9-1-1 Dispatch Certification", "NECI 9-1-1 Officer", None),
+    ("IT32", "I-CAR Platinum ProLevel 1 for Non-Structural", "I-CAR ProLevel 1 for Non-Structural", None),
+    ("IT33", "I-CAR Platinum ProLevel 1 for Refinishing", "I-CAR ProLevel 1 for Refinishing", None),
+    ("IV22", "Autodesk Certified User Inventor", "Autodesk Certified User in Inventor for Mechanical Design", None),
+    ("IV22", "Certified SolidWorks Associate (CSWA)", "SolidWorks CAD Design Associate (CSWA)", None),
+    ("IV23", "Certified SolidWorks Professional (CSWP)", "SolidWorks CAD Design Professional (CSWP)", None),
+    ("IV23", "Autodesk Certified Professional Inventor", "Autodesk Certified Professional in Inventor for Mechanical Design", None),
+]
+NAME_FIXES_DF = spark.createDataFrame(
+    NAME_FIXES, "course_code string, report_name string, table_03_name string, note string"
+)
+
+
+def fix_names(df, column):
+    """Replace a report name with its Table 3 name when it is in NAME_FIXES. Other names stay the same."""
+    fixes = NAME_FIXES_DF.select("course_code", F.col("report_name").alias(column), "table_03_name")
+    return (
+        df.join(fixes, ["course_code", column], "left")
+        .withColumn(column, F.coalesce("table_03_name", column))
+        .select(df.columns)  # keep the original column order
+    )
+
 
 # COMMAND ----------
 
@@ -106,7 +149,8 @@ tier_0 = {
     "tier":             0,
     "tier_name":        "Tier 0",
     "tier_level":       "NCCER Module",
-    "description":      "Tier 0 credentials, NCCER Modules not listed as a group or by program "
+    "description":      "Tier 0 credentials, modules that are not full credentials,"
+                        "not listed as a group or by program "
                         "but reported in credentials earned data",
     "teacher_bonus":    None,
     "report_year":      None,
@@ -165,6 +209,7 @@ df = (
     .withColumn("combined_credentials_earned",
         F.when(~is_ip21, F.col("combined_credentials_earned")))
 )
+df = fix_names(df, "combined_credential_name")
 save(df, name)
 
 # COMMAND ----------
@@ -179,40 +224,46 @@ df = spark.table(f"{BRONZE}.{name}").select(
     "credential_name",
     *AUDIT,
 )
+
+# Missing from the report's tier table but listed as potential in IK49, so added by hand (Tier II).
+# Columns not listed (page, row, loaded time) are left empty.
+# Source file is the NCGA Report: Consolidated Teacher Bonus
+# Program Study and Report for 2023-2024
+add_ik49 = {
+    "credential_tier": 2,
+    "program_area":    "Trade & Industrial Education",
+    "course_code":     "IK49",
+    "course_name":     "Advanced Criminal Justice II",
+    "credential_name": "Expandable Baton Certification",
+    "report_year":     "2024-2025",
+    "source_file":     "https://webservices.ncleg.gov/ViewDocSiteFile/101055", 
+}
+
+# Build the row with the same columns and types as df, then stack it on.
+extra_df = spark.range(1).select(
+    *[F.lit(add_ik49.get(f.name)).cast(f.dataType).alias(f.name) for f in df.schema.fields]
+)
+df = df.unionByName(extra_df)
+
 save(df, name)
 
 # COMMAND ----------
 
-# MAGIC %sql
-# MAGIC select * from nc_cte.silver.table_01_credentials_by_course
+display(df)
 
 # COMMAND ----------
 
-# MAGIC %sql
-# MAGIC SELECT DISTINCT 
-# MAGIC     0 AS credential_tier,
-# MAGIC     course.program_area,
-# MAGIC     attainment.course_code,
-# MAGIC     attainment.course_name,
-# MAGIC     attainment.credential_name,
-# MAGIC     attainment.report_year,
-# MAGIC     attainment.source_file,
-# MAGIC     attainment.page_number,
-# MAGIC     attainment.row_on_page,
-# MAGIC     attainment.bronze_loaded_at
-# MAGIC -- INSERT THISES INTO TABLE 3 so all credentials map to a tier
-# MAGIC From nc_cte.silver.table_11_attainment_rate_by_course_and_credential attainment
-# MAGIC LEFT JOIN nc_cte.silver.table_01_credentials_by_course course
-# MAGIC ON attainment.course_code = course.course_code
-# MAGIC WHERE attainment.credential_name ILIKE 'NC NCCER Module%'
-
-# COMMAND ----------
-
-display(df.columns)
-
-# COMMAND ----------
-
-_sqldf.columns
+# Table 3: the tier of each credential in each course
+name = "table_03_credentials_by_tier"
+df = spark.table(f"{BRONZE}.{name}").select(
+    F.col("credential_tier").cast("int").alias("credential_tier"),
+    "program_area",
+    course_code().alias("course_code"),
+    course_name().alias("course_name"),
+    "credential_name",
+    *AUDIT,
+)
+save(df, name)
 
 # COMMAND ----------
 
@@ -335,4 +386,21 @@ df = spark.table(f"{BRONZE}.{name}").select(
     to_int("attainment_rate").alias("attainment_rate_pct"),
     *AUDIT,
 )
+df = fix_names(df, "credential_name")
 save(df, name)
+
+# COMMAND ----------
+
+# Check: every fixed name is now in Table 11 and Table 2
+fixed_names = (
+    spark.table(f"{SILVER}.table_11_attainment_rate_by_course_and_credential")
+    .select("course_code", F.col("credential_name").alias("table_03_name"))
+    .union(
+        spark.table(f"{SILVER}.table_02_individual_to_combined_credentials")
+        .select("course_code", F.col("combined_credential_name").alias("table_03_name"))
+    )
+)
+missing = NAME_FIXES_DF.join(fixed_names, ["course_code", "table_03_name"], "left_anti")
+if missing.count():
+    display(missing)
+    raise ValueError("Some name fixes were not applied")
