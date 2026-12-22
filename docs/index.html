@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<!--
+  NC CTE CREDENTIALS DASHBOARD
+  One page. All numbers come from data.js, which scripts/export_site_data.py
+  writes from the gold tables. Nothing here is typed in by hand, so rerunning
+  the export updates the page.
+
+  Layout: headline numbers -> filters -> program bars -> credential scatter ->
+  occupation scatter -> gap ranking -> details for the picked occupation or
+  credential -> notes.
+
+  How the filters work: each filter narrows every chart, except the chart it
+  belongs to, where it highlights instead (picking a program highlights its
+  bar; picking an occupation highlights its dot).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NC CTE credentials and job openings, 2024-25</title>
+<meta name="description" content="Industry credentials earned by North Carolina CTE students in 2024-25, compared with job openings in the occupations their courses lead to.">
+<style>
+/* ---------------------------------------------------------------------------
+   COLORS AND SIZES
+   Every color is a named variable, so light and dark mode only differ here.
+   --------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  --page:      #f9f9f9;   /* page background */
+  --surface:   #ffffff;   /* card / chart background */
+  --ink:       #191919;   /* main text */
+  --ink-2:     #666666;   /* secondary text: axis labels, notes */
+  --grid:      #e7e7e7;   /* hairlines */
+  --baseline:  #c2c2c2;   /* chart baseline and reference lines */
+  --border:    rgba(11, 11, 11, 0.10);
+  --mark:      #257de0;   /* the one chart color (blue) */
+  --mark-dim:  #d9d9d9;   /* marks that are not picked */
+  --pick:      #0e3d7e;   /* the picked mark */
+  /* Tier colors: one blue, light (Tier 0) to dark (Tier 3). Checked with the
+     palette validator (ordinal, light and dark). */
+  --tier-0: #84b9f3;
+  --tier-1: #338ced;
+  --tier-2: #1b64be;
+  --tier-3: #0e3d7e;
+  --link:      #1b64be;
+  --radius:    10px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page:     #0b0b0b;
+    --surface:  #191919;
+    --ink:      #efefef;
+    --ink-2:    #9c9c9c;
+    --grid:     #303030;
+    --baseline: #474747;
+    --border:   rgba(255, 255, 255, 0.10);
+    --mark:     #338ced;
+    --mark-dim: #3a3a3a;
+    --pick:     #9dc8f7;
+    --tier-0: #1757ac;
+    --tier-1: #2370cd;
+    --tier-2: #519ced;
+    --tier-3: #9dc8f7;
+    --link:     #84b9f3;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   PAGE LAYOUT
+   --------------------------------------------------------------------------- */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 20px 60px; }
+a { color: var(--link); }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 8px 0 6px; }
+h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.sub, .note { color: var(--ink-2); }
+.sub { margin: 0 0 20px; max-width: 760px; }
+.note { font-size: 0.875rem; margin: 6px 0 0; }
+.home-link { font-size: 0.9rem; }
+.home-link a { text-decoration: none; }
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px; margin: 0 0 16px;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-2 > .card { margin: 0; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+.section-gap { margin-bottom: 16px; }
+
+/* Headline numbers */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 700px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.tile .value { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+.tile .label { color: var(--ink-2); font-size: 0.875rem; }
+
+/* Filter row: one row above everything it controls; stays at the top on scroll */
+.filters {
+  display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px 16px; margin-bottom: 16px;
+}
+.filters label, .filters .group-label { display: block; font-size: 0.8rem; color: var(--ink-2); margin-bottom: 4px; }
+.filters select, .filters input[type=text] {
+  font: inherit; font-size: 0.9rem; padding: 6px 8px; min-width: 200px; max-width: 300px;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--baseline); border-radius: 6px;
+}
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font: inherit; font-size: 0.85rem; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--baseline); background: var(--surface); color: var(--ink);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.chip .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.chip[aria-pressed=false] { color: var(--ink-2); border-style: solid; opacity: 0.65; }
+.chip[aria-pressed=false] .swatch { background: transparent !important; outline: 1px solid var(--baseline); }
+.chip[aria-pressed=true] { border-color: var(--ink-2); font-weight: 600; }
+@media (min-width: 900px) { .filters { position: sticky; top: 0; z-index: 5; } }
+button.reset {
+  font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--baseline); background: transparent; color: var(--ink);
+}
+
+/* Charts */
+.chart { width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis text, .tick-label { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.axis-title { fill: var(--ink-2); font-size: 12px; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.baseline { stroke: var(--baseline); stroke-width: 1; }
+.ref-line { stroke: var(--baseline); stroke-width: 1.5; }
+.ref-label { fill: var(--ink-2); font-size: 11px; }
+.bar-label { fill: var(--ink); font-size: 12px; }
+.bar-value { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dot { stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
+.dot:focus { outline: none; stroke: var(--ink); stroke-width: 2; }
+.clickable { cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; color: var(--ink-2); margin: 4px 0 8px; }
+.legend .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+.seg { display: inline-flex; border: 1px solid var(--baseline); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.85rem; padding: 5px 10px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed=true] { background: var(--grid); color: var(--ink); font-weight: 600; }
+.chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+
+/* Tooltip */
+#tooltip {
+  position: fixed; pointer-events: none; z-index: 20; display: none; max-width: 320px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+}
+#tooltip b { display: block; margin-bottom: 2px; }
+#tooltip .row { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); }
+#tooltip .row span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+th.sortable { cursor: pointer; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { max-height: 420px; overflow: auto; border: 1px solid var(--grid); border-radius: 6px; }
+details summary { cursor: pointer; color: var(--link); font-size: 0.9rem; margin-top: 10px; }
+details[open] summary { margin-bottom: 8px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 8px 0 12px; }
+.facts div { font-size: 0.875rem; color: var(--ink-2); }
+.facts b { display: block; color: var(--ink); font-size: 1.05rem; }
+.empty { color: var(--ink-2); font-size: 0.9rem; padding: 8px 0; }
+.notes li { margin-bottom: 6px; }
+footer { color: var(--ink-2); font-size: 0.85rem; margin-top: 24px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<main>
+<nav class="home-link" aria-label="Back to main site"><a href="https://denicedata.com/#work">← Marcus Denice · All projects</a></nav>
+
+  <!-- ===================== TITLE ===================== -->
+  <header>
+    <h1>Do NC CTE credentials line up with job openings?</h1>
+    <p class="sub">Industry credentials earned by North Carolina Career and Technical Education (CTE) students in
+      <span data-fill="report_year"></span>, linked through their courses to occupations, and compared with each
+      occupation's yearly job openings in the NC 2024-2034 outlook.</p>
+  </header>
+
+  <!-- ===================== HEADLINE NUMBERS ===================== -->
+  <section class="tiles" aria-label="Totals for the current filters">
+    <div class="tile"><div class="value" id="t-earned"></div><div class="label">Credentials earned</div></div>
+    <div class="tile"><div class="value" id="t-awards"></div><div class="label">Awards, counting each module</div></div>
+    <div class="tile"><div class="value" id="t-courses"></div><div class="label">Courses</div></div>
+    <div class="tile"><div class="value" id="t-socs"></div><div class="label">Occupations linked</div></div>
+  </section>
+
+  <!-- ===================== FILTERS ===================== -->
+  <section class="filters" aria-label="Filters">
+    <div>
+      <span class="group-label" id="tier-label">Credential tier</span>
+      <div class="chips" id="tier-chips" role="group" aria-labelledby="tier-label"></div>
+    </div>
+    <div>
+      <label for="f-program">Program area</label>
+      <select id="f-program"><option value="">All program areas</option></select>
+    </div>
+    <div>
+      <label for="f-credential">Credential</label>
+      <input type="text" id="f-credential" list="credential-list" placeholder="All credentials" autocomplete="off">
+      <datalist id="credential-list"></datalist>
+    </div>
+    <div>
+      <label for="f-soc">Occupation</label>
+      <input type="text" id="f-soc" list="soc-list" placeholder="All occupations" autocomplete="off">
+      <datalist id="soc-list"></datalist>
+    </div>
+    <div>
+      <span class="group-label" id="count-label">Count credentials as</span>
+      <div class="seg" role="group" aria-labelledby="count-label">
+        <button type="button" data-mode="shared" aria-pressed="true">Shared</button>
+        <button type="button" data-mode="linked" aria-pressed="false">Linked</button>
+      </div>
+    </div>
+    <div><button type="button" class="reset" id="reset">Reset filters</button></div>
+  </section>
+
+  <!-- ===================== PROGRAM AND CREDENTIAL CHARTS ===================== -->
+  <div class="grid-2 section-gap">
+    <section class="card">
+      <h2>Credentials earned by program area</h2>
+      <p class="note">Click a bar to filter by that program area.</p>
+      <div class="chart" id="chart-program"></div>
+    </section>
+    <section class="card">
+      <h2>Credentials earned vs. students who could earn them</h2>
+      <p class="note">One dot per credential in a course. Dots near the line were earned by most students who could.
+        Click a dot to pick that credential.</p>
+      <div class="legend" id="tier-legend"></div>
+      <div class="chart" id="chart-credentials"></div>
+      <details>
+        <summary>Show as a table</summary>
+        <div class="table-wrap" id="table-credentials"></div>
+      </details>
+    </section>
+  </div>
+
+  <!-- ===================== OCCUPATION CHARTS ===================== -->
+  <section class="card">
+    <div class="chart-head">
+      <div>
+        <h2>Credentials vs. job openings by occupation</h2>
+        <p class="note">One dot per occupation. Dots below the line have fewer credentials than yearly openings.
+          Click a dot to pick that occupation. <span id="soc-missing"></span></p>
+      </div>
+    </div>
+    <div class="chart" id="chart-socs"></div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <div>
+        <h2>Credentials per 100 job openings</h2>
+        <p class="note" id="gap-note"></p>
+      </div>
+      <div class="seg" role="group" aria-label="Which end of the ranking">
+        <button type="button" data-gap="low" aria-pressed="true">Fewest per opening</button>
+        <button type="button" data-gap="high" aria-pressed="false">Most per opening</button>
+      </div>
+    </div>
+    <div class="chart" id="chart-gap"></div>
+    <details>
+      <summary>Show every occupation as a table</summary>
+      <div class="table-wrap" id="table-socs"></div>
+    </details>
+  </section>
+
+  <!-- ===================== DETAILS ===================== -->
+  <section class="card" id="details" aria-live="polite">
+    <h2>Details</h2>
+    <div id="details-body"></div>
+  </section>
+
+  <!-- ===================== NOTES ===================== -->
+  <section class="card notes">
+    <h2>How to read this</h2>
+    <ul>
+      <li><b>Links are through courses.</b> The state's crosswalk links courses, not credentials, to occupations.
+        Every credential earned in a course counts toward all of that course's occupations (usually about five).</li>
+      <li><b>Shared or linked.</b> "Linked" counts a credential in full for every occupation its course leads to, so
+        totals across occupations are several times the real number. "Shared" splits each credential evenly across its
+        course's occupations, so the shares add up to the real total. Linked is the generous count: if an occupation has
+        few credentials even when counted that way, the gap is real.</li>
+      <li><b>Credentials are not people.</b> One student can earn several credentials, and many students go on to
+        college or another field. Some openings also need a degree or experience.</li>
+      <li><b>Tier 0 is NCCER modules,</b> not full credentials (HVACR and Plumbing). The report does not say how many
+        students finished every module, so Tier 0 is off by default.</li>
+      <li><b>Some counts are blank.</b> The report gives no full-credential count for National Incident Management
+        System in Emergency Medical Technology I, so it counts as 0 here. Occupations with no published openings are
+        left out of the occupation charts, but they stay in the tables.</li>
+      <li><b>Years differ.</b> Credentials are from 2024-25, the crosswalk is for 2026-27, and openings are a yearly
+        average for 2024-2034.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Data: NC Department of Public Instruction, <i>CTE Credential Attainment Report 2024-2025</i> and the 2026-27 CIP SOC
+    course alignment; <a href="https://lead.nc.gov/projections/occ/">NC Department of Commerce, LEAD occupational
+    projections 2024-2034</a>. Built with Databricks. Data exported <span data-fill="exported_on"></span>.
+  </footer>
+</main>
+
+<div id="tooltip" role="tooltip"></div>
+
+<!-- The data (window.CTE_DATA), written by scripts/export_site_data.py -->
+<script src="data.js"></script>
+<script>
+"use strict";
+const D = window.CTE_DATA;
+const NO_SOC = "99-9999";
+const SVG = "http://www.w3.org/2000/svg";
+
+// ---------------------------------------------------------------------------
+// LOOKUPS, built once
+// ---------------------------------------------------------------------------
+const socInfo = new Map(D.occupations.map(o => [o.soc_code, o]));
+const linksByCourse = new Map();   // course_code -> [{soc_code, course_soc_count}]
+const coursesBySoc = new Map();    // soc_code -> Set of course_code
+for (const l of D.links) {
+  if (!linksByCourse.has(l.course_code)) linksByCourse.set(l.course_code, []);
+  linksByCourse.get(l.course_code).push(l);
+  if (!coursesBySoc.has(l.soc_code)) coursesBySoc.set(l.soc_code, new Set());
+  coursesBySoc.get(l.soc_code).add(l.course_code);
+}
+const socLabel = code => `${socInfo.get(code)?.soc_title ?? code} (${code})`;
+const socByLabel = new Map(D.occupations.filter(o => o.soc_code !== NO_SOC).map(o => [socLabel(o.soc_code), o.soc_code]));
+const credentialNames = [...new Set(D.credentials.map(c => c.credential_name))].sort((a, b) => a.localeCompare(b));
+const programs = [...new Set(D.credentials.map(c => c.program_area))].sort();
+
+// ---------------------------------------------------------------------------
+// FILTER STATE
+// ---------------------------------------------------------------------------
+const DEFAULT_TIERS = [1, 2, 3];   // Tier 0 (modules) off by default
+const state = { tiers: new Set(DEFAULT_TIERS), program: "", credential: "", soc: "", mode: "shared", gap: "low" };
+
+// ---------------------------------------------------------------------------
+// SMALL HELPERS
+// ---------------------------------------------------------------------------
+const fmt = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
+const fmt1 = n => n == null ? "–" : (n === 0 ? "0" : n < 10 ? n.toFixed(1) : Math.round(n).toLocaleString("en-US"));
+const money = n => n == null ? "–" : "$" + n.toLocaleString("en-US");
+const earned = c => c.credentials_earned ?? 0;   // blank = not reported, counts as 0
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+const tierColor = t => `var(--tier-${t})`;
+function el(tag, attrs = {}, parent) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+function text(parent, x, y, str, cls, anchor = "start") {
+  const t = el("text", { x, y, class: cls, "text-anchor": anchor }, parent);
+  t.textContent = str;
+  return t;
+}
+// Log scale that also shows zero: position by log10(value + 1).
+const logPos = v => Math.log10((v ?? 0) + 1);
+const LOG_TICKS = [0, 10, 100, 1000, 10000, 100000];
+const tickLabel = v => v >= 1000 ? (v / 1000) + "k" : String(v);
+
+// ---------------------------------------------------------------------------
+// TOOLTIP (also shown on keyboard focus)
+// ---------------------------------------------------------------------------
+const tip = document.getElementById("tooltip");
+function showTip(html, x, y) {
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(x + 14, window.innerWidth - w - 8) + "px";
+  tip.style.top = (y + 14 + h > window.innerHeight ? y - h - 10 : y + 14) + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+const tipRow = (label, value) => `<div class="row"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
+
+// ---------------------------------------------------------------------------
+// FILTERING
+// rowsFor(skip) returns the credentials that pass every filter except the
+// ones named in skip, so a chart can highlight its own filter instead.
+// ---------------------------------------------------------------------------
+function rowsFor(skip = []) {
+  return D.credentials.filter(c =>
+    state.tiers.has(c.tier) &&
+    (skip.includes("program") || !state.program || c.program_area === state.program) &&
+    (skip.includes("credential") || !state.credential || c.credential_name === state.credential) &&
+    (skip.includes("soc") || !state.soc || coursesBySoc.get(state.soc)?.has(c.course_code))
+  );
+}
+
+// Adds up credentials per occupation. shared = earned / number of the course's occupations.
+function socTotals(rows) {
+  const totals = new Map();
+  for (const c of rows) {
+    for (const l of linksByCourse.get(c.course_code) || []) {
+      if (l.soc_code === NO_SOC) continue;
+      const t = totals.get(l.soc_code) || { soc_code: l.soc_code, linked: 0, shared: 0, courses: new Set() };
+      t.linked += earned(c);
+      t.shared += earned(c) / l.course_soc_count;
+      t.courses.add(c.course_code);
+      totals.set(l.soc_code, t);
+    }
+  }
+  return [...totals.values()].map(t => {
+    const o = socInfo.get(t.soc_code) || {};
+    const count = t[state.mode];
+    const openings = o.average_annual_openings;
+    return { ...t, count, openings, title: o.soc_title, per100: openings ? count / openings * 100 : null };
+  });
+}
+
+function gapLabel(per100) {
+  if (per100 == null) return "No published openings";
+  if (per100 < 25) return "Large gap";
+  if (per100 <= 100) return "Close";
+  return "More credentials than openings";
+}
+
+// ---------------------------------------------------------------------------
+// BAR LAYOUT: labels to the left of the bars, or on narrow screens on their
+// own line above each bar so long names are not cut off.
+// ---------------------------------------------------------------------------
+function barLayout(W, rowH, labelW, valueW) {
+  if (W >= 560) {
+    return { narrow: false, rowH, labelW, barW: W - labelW - valueW, barY: 8, barH: rowH - 16,
+             label: (g, y, str) => text(g, labelW - 8, y + rowH / 2 + 4, str, "bar-label", "end") };
+  }
+  return { narrow: true, rowH: 40, labelW: 0, barW: W - valueW, barY: 20, barH: 12,
+           label: (g, y, str) => text(g, 0, y + 14, str, "bar-label") };
+}
+
+// ---------------------------------------------------------------------------
+// CHART: credentials by program area (horizontal bars)
+// ---------------------------------------------------------------------------
+function drawPrograms() {
+  const box = document.getElementById("chart-program");
+  const rows = rowsFor(["program"]);
+  const sums = programs.map(p => ({ p, v: rows.filter(c => c.program_area === p).reduce((s, c) => s + earned(c), 0) }))
+    .sort((a, b) => b.v - a.v);
+  const W = Math.max(box.clientWidth, 280), valueW = 64;
+  const L = barLayout(W, 34, Math.min(230, W * 0.45), valueW);
+  const rowH = L.rowH, labelW = L.labelW;
+  const H = sums.length * rowH + 4;
+  box.innerHTML = "";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Credentials earned by program area" }, box);
+  const max = Math.max(1, ...sums.map(s => s.v));
+  if (!L.narrow) el("line", { x1: labelW, x2: labelW, y1: 0, y2: H, class: "baseline" }, svg);
+  sums.forEach((s, i) => {
+    const y = i * rowH;
+    const g = el("g", { class: "clickable", tabindex: 0, role: "button", "aria-label": `${s.p}: ${fmt(s.v)} credentials` }, svg);
+    el("rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }, g);  // big hit area
+    L.label(g, y, s.p);
+    const w = Math.max(s.v / max * L.barW, s.v > 0 ? 2 : 0);
+    const picked = !state.program || state.program === s.p;
+    el("rect", { x: labelW, y: y + L.barY, width: w, height: L.barH, rx: 3,
+                 fill: picked ? "var(--mark)" : "var(--mark-dim)" }, g);
+    text(g, labelW + w + 6, y + L.barY + L.barH / 2 + 4, fmt(s.v), "bar-value");
+    const pick = () => { state.program = state.program === s.p ? "" : s.p; syncControls(); render(); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    g.addEventListener("mousemove", e => showTip(`<b>${esc(s.p)}</b>${tipRow("Credentials earned", fmt(s.v))}`, e.clientX, e.clientY));
+    g.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// SCATTER HELPER: log-log axes, a nearest-point hover layer, keyboard focus
+// points: [{x, y, color, r, html, onPick, label}]
+// ---------------------------------------------------------------------------
+function scatter(box, points, opts) {
+  const W = Math.max(box.clientWidth, 320), H = opts.height || 340;
+  const m = { top: 12, right: 16, bottom: 44, left: 56 };
+  const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+  // Each axis ends at the next power of ten above its largest value (10, 100, 1k, ...)
+  const roundUp = v => Math.pow(10, Math.ceil(Math.log10(Math.max(v, 10))));
+  const xMax = roundUp(Math.max(...points.map(p => p.x), 10)), yMax = roundUp(Math.max(...points.map(p => p.y), 10));
+  const top = Math.max(xMax, yMax);
+  const xs = v => m.left + logPos(v) / logPos(opts.sameScale ? top : xMax) * iw;
+  const ys = v => m.top + ih - logPos(v) / logPos(opts.sameScale ? top : yMax) * ih;
+  box.innerHTML = "";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.label }, box);
+  const axis = el("g", { class: "axis" }, svg);
+  for (const t of LOG_TICKS) {
+    if (t <= (opts.sameScale ? top : xMax) * 1.0001) {
+      el("line", { x1: xs(t), x2: xs(t), y1: m.top, y2: m.top + ih, class: "gridline" }, axis);
+      text(axis, xs(t), m.top + ih + 16, tickLabel(t), "tick-label", "middle");
+    }
+    if (t <= (opts.sameScale ? top : yMax) * 1.0001) {
+      el("line", { x1: m.left, x2: m.left + iw, y1: ys(t), y2: ys(t), class: "gridline" }, axis);
+      text(axis, m.left - 6, ys(t) + 4, tickLabel(t), "tick-label", "end");
+    }
+  }
+  el("line", { x1: m.left, x2: m.left + iw, y1: m.top + ih, y2: m.top + ih, class: "baseline" }, axis);
+  text(svg, m.left + iw / 2, H - 6, opts.xTitle, "axis-title", "middle");
+  const yt = text(svg, 0, 0, opts.yTitle, "axis-title", "middle");
+  yt.setAttribute("transform", `translate(14 ${m.top + ih / 2}) rotate(-90)`);
+
+  // Reference line y = x, from the origin to where it leaves the plot
+  if (opts.refLine) {
+    const end = Math.min(opts.sameScale ? top : Math.min(xMax, yMax), top);
+    el("line", { x1: xs(0), y1: ys(0), x2: xs(end), y2: ys(end), class: "ref-line" }, svg);
+    // Corner labels in the empty space: above the line (top left) and below it (bottom right)
+    // (left off on small screens, where they would cover dots; the note above the chart explains the line)
+    if (W >= 560) text(svg, m.left + 8, m.top + 14, opts.refLine, "ref-label", "start");
+    if (W >= 560 && opts.belowLabel) text(svg, m.left + iw - 4, m.top + ih - 28, opts.belowLabel, "ref-label", "end");
+  }
+
+  // Dots: picked ones drawn last so they sit on top
+  const placed = points.map(p => ({ ...p, cx: xs(p.x), cy: ys(p.y) }))
+    .sort((a, b) => (a.picked ? 1 : 0) - (b.picked ? 1 : 0));
+  for (const p of placed) {
+    const c = el("circle", { cx: p.cx, cy: p.cy, r: p.r || 4.5, fill: p.color, class: "dot", tabindex: 0,
+                             "aria-label": p.label }, svg);
+    c.addEventListener("focus", () => { const r = c.getBoundingClientRect(); showTip(p.html, r.right, r.bottom); });
+    c.addEventListener("blur", hideTip);
+    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); p.onPick(); } });
+  }
+  // Nearest-point layer: hovering anywhere near a dot (within 24px) shows it
+  const scale = () => svg.getBoundingClientRect().width / W;
+  const nearest = e => {
+    const r = svg.getBoundingClientRect(), k = scale();
+    const mx = (e.clientX - r.left) / k, my = (e.clientY - r.top) / k;
+    let best = null, bestD = 24 / k;
+    for (const p of placed) { const d = Math.hypot(p.cx - mx, p.cy - my); if (d < bestD) { best = p; bestD = d; } }
+    return best;
+  };
+  svg.addEventListener("mousemove", e => {
+    const p = nearest(e);
+    svg.style.cursor = p ? "pointer" : "default";
+    p ? showTip(p.html, e.clientX, e.clientY) : hideTip();
+  });
+  svg.addEventListener("mouseleave", hideTip);
+  svg.addEventListener("click", e => { const p = nearest(e); if (p) p.onPick(); });
+}
+
+// ---------------------------------------------------------------------------
+// CHART: credentials earned vs. potential, one dot per course + credential
+// ---------------------------------------------------------------------------
+function drawCredentials() {
+  const rows = rowsFor(["credential"]);
+  const pts = rows.map(c => {
+    const picked = state.credential === c.credential_name;
+    const rate = c.potential ? Math.round(earned(c) / c.potential * 100) + "%" : "–";
+    return {
+      x: c.potential ?? 0, y: earned(c), picked,
+      color: state.credential && !picked ? "var(--mark-dim)" : tierColor(c.tier),
+      r: picked ? 6 : 4.5,
+      label: `${c.credential_name}, ${c.course_name}: ${fmt(c.credentials_earned)} earned of ${fmt(c.potential)}`,
+      html: `<b>${esc(c.credential_name)}</b>${esc(c.course_code + " " + c.course_name)}` +
+        tipRow("Tier", c.tier_name + " · " + c.tier_level) +
+        tipRow("Earned", c.credentials_earned == null ? "Not reported" : fmt(c.credentials_earned)) +
+        tipRow("Could earn", fmt(c.potential)) + tipRow("Earned rate", rate),
+      onPick: () => { state.credential = state.credential === c.credential_name ? "" : c.credential_name; syncControls(); render(); },
+    };
+  });
+  scatter(document.getElementById("chart-credentials"), pts, {
+    label: "Scatter plot of credentials earned against students who could earn them",
+    xTitle: "Students who could earn it", yTitle: "Credentials earned",
+    refLine: "Line: every student who could earn it did", sameScale: true, height: 320,
+  });
+  // Table view
+  const sorted = [...rowsFor()].sort((a, b) => earned(b) - earned(a));
+  document.getElementById("table-credentials").innerHTML = sorted.length ? `<table><thead><tr>
+      <th>Credential</th><th>Course</th><th>Tier</th><th class="num">Earned</th><th class="num">Could earn</th></tr></thead><tbody>` +
+    sorted.map(c => `<tr><td>${esc(c.credential_name)}</td><td>${esc(c.course_code + " " + c.course_name)}</td>
+      <td>${c.tier}</td><td class="num">${c.credentials_earned == null ? "Not reported" : fmt(c.credentials_earned)}</td>
+      <td class="num">${fmt(c.potential)}</td></tr>`).join("") + "</tbody></table>"
+    : `<p class="empty">No credentials match the filters.</p>`;
+}
+
+// ---------------------------------------------------------------------------
+// CHART: credentials vs. openings, one dot per occupation
+// ---------------------------------------------------------------------------
+function socTip(t) {
+  return `<b>${esc(t.title)}</b>${esc(t.soc_code)}` +
+    tipRow("Openings a year", fmt(t.openings)) +
+    tipRow(state.mode === "shared" ? "Credentials (shared)" : "Credentials (linked)", fmt1(t.count)) +
+    tipRow("Per 100 openings", fmt1(t.per100)) + tipRow("Courses", t.courses.size);
+}
+function pickSoc(code) { state.soc = state.soc === code ? "" : code; syncControls(); render(); }
+
+function drawSocs(totals) {
+  const shown = totals.filter(t => t.openings);
+  const missing = totals.length - shown.length;
+  document.getElementById("soc-missing").textContent = missing
+    ? `${missing} linked occupation${missing > 1 ? "s have" : " has"} no published openings and ${missing > 1 ? "are" : "is"} not shown.` : "";
+  const pts = shown.map(t => {
+    const picked = state.soc === t.soc_code;
+    return {
+      x: t.openings, y: t.count, picked, r: picked ? 6.5 : 4.5,
+      color: picked ? "var(--pick)" : (state.soc ? "var(--mark-dim)" : "var(--mark)"),
+      label: `${t.title}: ${fmt(t.openings)} openings, ${fmt1(t.count)} credentials`,
+      html: socTip(t), onPick: () => pickSoc(t.soc_code),
+    };
+  });
+  scatter(document.getElementById("chart-socs"), pts, {
+    label: "Scatter plot of credentials against yearly job openings, one dot per occupation",
+    xTitle: "Job openings a year (log scale)",
+    yTitle: state.mode === "shared" ? "Credentials earned, shared (log scale)" : "Credentials earned, linked (log scale)",
+    refLine: "↖ Above the line: more credentials than openings",
+    belowLabel: "Below the line: fewer credentials than openings ↘", sameScale: true, height: 380,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// CHART: ranking of credentials per 100 openings
+// ---------------------------------------------------------------------------
+function drawGap(totals) {
+  const box = document.getElementById("chart-gap");
+  const ranked = totals.filter(t => t.openings).sort((a, b) => a.per100 - b.per100);
+  const list = (state.gap === "low" ? ranked : [...ranked].reverse()).slice(0, 15);
+  document.getElementById("gap-note").textContent =
+    `${state.gap === "low" ? "The 15 occupations with the fewest" : "The 15 occupations with the most"} credentials per 100 yearly openings, ` +
+    `counting credentials as ${state.mode}. Under 25 is labeled a large gap; over 100 means more credentials than openings.`;
+  box.innerHTML = "";
+  if (!list.length) { box.innerHTML = `<p class="empty">No occupations match the filters.</p>`; return; }
+  const W = Math.max(box.clientWidth, 280);
+  const L = barLayout(W, 30, Math.min(320, W * 0.4), Math.min(210, W * 0.6));
+  const rowH = L.rowH, labelW = L.labelW, barW = Math.max(40, L.barW);
+  const H = list.length * rowH + 4;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Credentials per 100 openings by occupation" }, box);
+  const max = Math.max(...list.map(t => t.per100), 1);
+  if (!L.narrow) el("line", { x1: labelW, x2: labelW, y1: 0, y2: H, class: "baseline" }, svg);
+  list.forEach((t, i) => {
+    const y = i * rowH;
+    const g = el("g", { class: "clickable", tabindex: 0, role: "button", "aria-label": `${t.title}: ${fmt1(t.per100)} per 100 openings, ${gapLabel(t.per100)}` }, svg);
+    el("rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }, g);
+    const limit = L.narrow ? 52 : 44;
+    L.label(g, y, t.title.length > limit ? t.title.slice(0, limit - 2) + "…" : t.title);
+    const w = Math.max(t.per100 / max * barW, t.per100 > 0 ? 2 : 0);
+    const picked = !state.soc || state.soc === t.soc_code;
+    el("rect", { x: labelW, y: y + L.barY, width: w, height: L.barH, rx: 3, fill: picked ? "var(--mark)" : "var(--mark-dim)" }, g);
+    text(g, labelW + w + 6, y + L.barY + L.barH / 2 + 4, `${fmt1(t.per100)} · ${gapLabel(t.per100)}`, "bar-value");
+    g.addEventListener("click", () => pickSoc(t.soc_code));
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickSoc(t.soc_code); } });
+    g.addEventListener("mousemove", e => showTip(socTip(t), e.clientX, e.clientY));
+    g.addEventListener("mouseleave", hideTip);
+  });
+
+  // Table of every occupation (sortable)
+  drawSocTable(totals);
+}
+
+let socSort = { key: "per100", dir: 1 };
+function drawSocTable(totals) {
+  const cols = [
+    ["title", "Occupation", false], ["openings", "Openings a year", true], ["count", "Credentials", true],
+    ["per100", "Per 100 openings", true], ["label", "Label", false],
+  ];
+  const rows = totals.map(t => ({ ...t, label: gapLabel(t.per100) }));
+  rows.sort((a, b) => {
+    const x = a[socSort.key], y = b[socSort.key];
+    if (x == null) return 1; if (y == null) return -1;
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * socSort.dir;
+  });
+  const wrap = document.getElementById("table-socs");
+  wrap.innerHTML = `<table><thead><tr>${cols.map(([k, name, num]) =>
+      `<th class="sortable${num ? " num" : ""}" data-key="${k}" aria-sort="${socSort.key === k ? (socSort.dir > 0 ? "ascending" : "descending") : "none"}">${name}${socSort.key === k ? (socSort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(t => `<tr><td>${esc(t.title)} <span class="note">${t.soc_code}</span></td><td class="num">${fmt(t.openings)}</td>
+      <td class="num">${fmt1(t.count)}</td><td class="num">${fmt1(t.per100)}</td><td>${t.label}</td></tr>`).join("") + "</tbody></table>";
+  wrap.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.key;
+    socSort = { key: k, dir: socSort.key === k ? -socSort.dir : 1 };
+    drawSocTable(totals);
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// DETAILS for the picked occupation and/or credential
+// ---------------------------------------------------------------------------
+function drawDetails() {
+  const body = document.getElementById("details-body");
+  let html = "";
+  if (state.soc) {
+    const o = socInfo.get(state.soc);
+    const rows = rowsFor().sort((a, b) => earned(b) - earned(a));
+    const count = l => linksByCourse.get(l.course_code).find(x => x.soc_code === state.soc).course_soc_count;
+    html += `<h3>${esc(o.soc_title)} <span class="note">${o.soc_code}</span></h3>
+      <div class="facts">
+        <div><b>${fmt(o.average_annual_openings)}</b>openings a year</div>
+        <div><b>${fmt(o.employment_2024)}</b>jobs in 2024</div>
+        <div><b>${o.annual_growth_pct == null ? "–" : o.annual_growth_pct.toFixed(2) + "%"}</b>growth a year</div>
+        <div><b>${money(o.annual_median_wage)}</b>median pay a year</div>
+        <div><b>${esc(o.education ?? "–")}</b>typical education</div>
+      </div>` +
+      (rows.length ? `<table><thead><tr><th>Credential</th><th>Course</th><th>Tier</th>
+        <th class="num">Earned</th><th class="num">Shared to this occupation</th></tr></thead><tbody>` +
+      rows.map(c => `<tr><td>${esc(c.credential_name)}</td><td>${esc(c.course_code + " " + c.course_name)}</td><td>${c.tier}</td>
+        <td class="num">${c.credentials_earned == null ? "Not reported" : fmt(c.credentials_earned)}</td>
+        <td class="num">${fmt1(earned(c) / count(c))}</td></tr>`).join("") + "</tbody></table>"
+      : `<p class="empty">No credentials linked to this occupation match the filters.</p>`);
+  }
+  if (state.credential) {
+    const rows = rowsFor(["soc"]).filter(c => c.credential_name === state.credential);
+    const totals = socTotals(rows).sort((a, b) => (b.openings ?? -1) - (a.openings ?? -1));
+    const courses = rows.map(c => c.course_code + " " + c.course_name).join(", ");
+    html += `<h3 style="margin-top:${state.soc ? "24px" : "0"}">${esc(state.credential)}</h3>
+      <p class="note">Earned in: ${esc(courses || "no course matches the filters")}. These are the occupations its course${rows.length > 1 ? "s" : ""} lead${rows.length > 1 ? "" : "s"} to.</p>` +
+      (totals.length ? `<table><thead><tr><th>Occupation</th><th class="num">Openings a year</th>
+        <th class="num">This credential (${state.mode})</th><th class="num">Median pay</th><th>Typical education</th></tr></thead><tbody>` +
+      totals.map(t => { const o = socInfo.get(t.soc_code); return `<tr><td>${esc(t.title)} <span class="note">${t.soc_code}</span></td>
+        <td class="num">${fmt(t.openings)}</td><td class="num">${fmt1(t.count)}</td><td class="num">${money(o.annual_median_wage)}</td>
+        <td>${esc(o.education ?? "–")}</td></tr>`; }).join("") + "</tbody></table>"
+      : `<p class="empty">This credential's course has no occupation code in the crosswalk.</p>`);
+  }
+  body.innerHTML = html || `<p class="empty">Pick an occupation or a credential, with the filters or by clicking a chart, to see what links to it.</p>`;
+}
+
+// ---------------------------------------------------------------------------
+// HEADLINE NUMBERS
+// ---------------------------------------------------------------------------
+function drawTiles() {
+  const rows = rowsFor();
+  const socs = new Set();
+  rows.forEach(c => (linksByCourse.get(c.course_code) || []).forEach(l => l.soc_code !== NO_SOC && socs.add(l.soc_code)));
+  document.getElementById("t-earned").textContent = fmt(rows.reduce((s, c) => s + earned(c), 0));
+  document.getElementById("t-awards").textContent = fmt(rows.reduce((s, c) => s + c.awards_earned, 0));
+  document.getElementById("t-courses").textContent = fmt(new Set(rows.map(c => c.course_code)).size);
+  document.getElementById("t-socs").textContent = fmt(socs.size);
+}
+
+// ---------------------------------------------------------------------------
+// CONTROLS
+// ---------------------------------------------------------------------------
+function setupControls() {
+  document.querySelectorAll("[data-fill]").forEach(n => { n.textContent = D[n.dataset.fill]; });
+  const chips = document.getElementById("tier-chips"), legend = document.getElementById("tier-legend");
+  for (const t of D.tiers) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.dataset.tier = t.tier;
+    b.title = t.description;
+    b.innerHTML = `<span class="swatch" style="background:${tierColor(t.tier)}"></span>${t.tier_name} · ${esc(t.tier_level)}`;
+    b.addEventListener("click", () => {
+      state.tiers.has(t.tier) ? state.tiers.delete(t.tier) : state.tiers.add(t.tier);
+      syncControls(); render();
+    });
+    chips.appendChild(b);
+    legend.insertAdjacentHTML("beforeend", `<span><span class="swatch" style="background:${tierColor(t.tier)}"></span>${t.tier_name}</span>`);
+  }
+  const prog = document.getElementById("f-program");
+  programs.forEach(p => prog.insertAdjacentHTML("beforeend", `<option>${esc(p)}</option>`));
+  prog.addEventListener("change", () => { state.program = prog.value; render(); });
+  document.getElementById("credential-list").innerHTML = credentialNames.map(n => `<option value="${esc(n)}">`).join("");
+  document.getElementById("soc-list").innerHTML = [...socByLabel.keys()].sort().map(n => `<option value="${esc(n)}">`).join("");
+  const cred = document.getElementById("f-credential"), soc = document.getElementById("f-soc");
+  // Apply when the text matches a name exactly, or is cleared
+  cred.addEventListener("input", () => {
+    if (cred.value === "" || credentialNames.includes(cred.value)) { state.credential = cred.value; render(); }
+  });
+  soc.addEventListener("input", () => {
+    if (soc.value === "") { state.soc = ""; render(); }
+    else if (socByLabel.has(soc.value)) { state.soc = socByLabel.get(soc.value); render(); }
+  });
+  document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; syncControls(); render(); }));
+  document.querySelectorAll("[data-gap]").forEach(b => b.addEventListener("click", () => { state.gap = b.dataset.gap; syncControls(); render(); }));
+  document.getElementById("reset").addEventListener("click", () => {
+    Object.assign(state, { tiers: new Set(DEFAULT_TIERS), program: "", credential: "", soc: "", mode: "shared" });
+    syncControls(); render();
+  });
+}
+
+// Make the controls show the current state (after a chart click changes it)
+function syncControls() {
+  document.querySelectorAll("#tier-chips .chip").forEach(b => b.setAttribute("aria-pressed", state.tiers.has(+b.dataset.tier)));
+  document.getElementById("f-program").value = state.program;
+  document.getElementById("f-credential").value = state.credential;
+  document.getElementById("f-soc").value = state.soc ? socLabel(state.soc) : "";
+  document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === state.mode));
+  document.querySelectorAll("[data-gap]").forEach(b => b.setAttribute("aria-pressed", b.dataset.gap === state.gap));
+}
+
+function render() {
+  hideTip();
+  const totals = socTotals(rowsFor(["soc"]));
+  drawTiles();
+  drawPrograms();
+  drawCredentials();
+  drawSocs(totals);
+  drawGap(totals);
+  drawDetails();
+}
+
+setupControls();
+syncControls();
+render();
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+</script>
+</body>
+</html>

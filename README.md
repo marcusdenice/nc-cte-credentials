@@ -7,6 +7,14 @@ from the NC DPI *CTE Credential Attainment Report 2024-2025*.
 - `notebooks/01_bronze/02_load_course_soc_crosswalk.py`: loads the course to occupation (SOC) crosswalk into `nc_cte.bronze.course_soc_crosswalk`
 - `notebooks/01_bronze/03_load_nc_projections.py`: loads the NC job outlook into `nc_cte.bronze.nc_occupation_projections`
 
+## Dashboard
+A one-page dashboard is published with GitHub Pages from the `docs/` folder: https://denicedata.com/nc-cte-credentials/
+- `docs/index.html`: the dashboard
+- `docs/data.js`: its data, written from the gold tables by `scripts/export_site_data.py`
+
+To update it after rerunning gold: run `python3 scripts/export_site_data.py` from the repo root
+(needs the Databricks CLI, logged in), then commit and push `docs/data.js`.
+
 ## Data notes
 The report's tables do not always agree with each other. "Table" below means a table in the report.
 
