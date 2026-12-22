@@ -24,10 +24,24 @@ The report's tables do not always agree with each other. "Table" below means a t
 - What we did: the silver notebook writes them all as "NCOSFM - FF ...".
 - Effect: all the modules now join to their full credential.
 
-**HVACR and Plumbing (IC31, IC32, IC33, IC51, IC52): not fixed**
+**Credential names worded differently (21 credentials): changed**
+- Problem: Tables 11 and 2 word some credentials differently from Table 3, so their tier did not join
+  (for example, "Autodesk Certified User Revit" and "Autodesk Certified User in Revit for Architectural Design").
+  Table 2 also calls the IC42 credential "Electrical Trades I", but the course and Table 3 say "Electrical Trades II".
+- What we did: the silver notebook changes them to the Table 3 wording (`NAME_FIXES`), and checks every fix was applied.
+
+**Expandable Baton Certification (IK49): added**
+- Problem: Table 1 lists it for IK49, but Table 3 does not give it a tier. No students earned it in 2024-2025 (0 of 21).
+- What we did: the silver notebook adds it to Table 3 as Tier 2, taken from the NCGA report
+  *Consolidated Teacher Bonus Program Study and Report for 2023-2024*
+  (https://webservices.ncleg.gov/ViewDocSiteFile/101055).
+
+**HVACR and Plumbing (IC31, IC32, IC33, IC51, IC52): not grouped, given Tier 0**
 - Problem: these 39 modules are not in Table 2, so the report does not say how many students finished
   a full credential.
-- Effect: each module has its own row in gold with a blank tier, and `credentials_earned` counts modules.
-  These numbers are too high to compare with other credentials, and a tier filter hides them.
+- What we did: each module keeps its own row in gold. Silver adds a Tier 0 ("NCCER Module") to the tier
+  names, and gold gives it to any credential named "NC NCCER Module ..." that has no tier.
+- Effect: `credentials_earned` counts modules for these rows, so filter out Tier 0 when comparing with
+  full credentials.
 
 Raw files are in the Databricks volume `/Volumes/nc_cte/bronze/raw_files/`.

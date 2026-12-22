@@ -68,9 +68,10 @@ programs = spark.table(f"{SILVER}.table_01_credentials_by_course").select("cours
 # Credentials that are not in Table 2 keep their own name and count.
 #
 # KNOWN ISSUES:
-# HVACR and Plumbing modules (courses: IC31, IC32, IC33, IC51, IC52) are not in Table 2. So each module does not fall into a grouped credential. These modules stay on their own because it is not possible to determine unique students who earned all the modules for HVACR L1 in thte data. Additionally, not all the modules required for higher levels of HVACR are earned by students currently.
+# HVACR and Plumbing modules (courses: IC31, IC32, IC33, IC51, IC52) are not in Table 2. So each module does not fall into a grouped credential. These modules stay on their own because it is not possible to determine unique students who earned all the modules for HVACR L1 in the data. Additionally, not all the modules required for higher levels of HVACR are earned by students currently.
 #
-# National Incident Management System (NIMS) in course: IP21 has a blank credentials_earned. In table 2 the (DHS/FEMA) IS-100, 200, 700, & 800 modules map to Emergency Medical Responder (EMR) credentail which is already listed as it's own credential in table 11. The same modules for course IP11 map to the National Incident Management System credential. It is unclear if for IP21 the modules are an add-on for the EMR crednetial or improperly coded. The modules are left as is and not grouped for this reason.
+# National Incident Management System (NIMS) in course IP21 has a blank credentials_earned. In Table 2 the (DHS/FEMA) IS-100, 200, 700 & 800 modules map to the Emergency Medical Responder (EMR) credential, which is already listed as its own credential in Table 11. The same modules for course IP11 map to the National Incident Management System credential. It is unclear if for IP21 the modules are an add-on for the EMR credential or improperly coded.
+# The silver notebook groups them under NIMS (see "ADDED BY CLAUDE" in the Table 2 section), so here they become one NIMS row with a blank credentials_earned. Their awards still count in awards_earned.
 grouped = (
     earned.withColumn("module_key", match_key("credential_name"))
     .join(modules, ["course_code", "module_key"], "left")

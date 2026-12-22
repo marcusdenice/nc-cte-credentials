@@ -20,7 +20,9 @@
 # MAGIC - "NA" (not reported) and "<1%" (below 1%, exact value not printed) become blank, not 0.
 # MAGIC - Changed from the report so its tables match each other (details in the README):
 # MAGIC   - Firefighter Technology (courses: IP31, IP32, IP33): module names are written in some cases so they join across Tables 2 and 11.
-# MAGIC
+# MAGIC   - Emergency Medical Technology I (IP21): the 4 FEMA modules are grouped under NIMS instead of EMR (Table 2 section).
+# MAGIC   - 21 credential names are changed to their Table 3 wording (NAME_FIXES in the setup cell).
+# MAGIC   - Tier 0 is added for NCCER modules, and Expandable Baton (IK49) is added to Table 3 as Tier 2.
 
 # COMMAND ----------
 
@@ -149,15 +151,15 @@ tier_0 = {
     "tier":             0,
     "tier_name":        "Tier 0",
     "tier_level":       "NCCER Module",
-    "description":      "Tier 0 credentials, modules that are not full credentials,"
-                        "not listed as a group or by program "
-                        "but reported in credentials earned data",
+    "description":      "NCCER modules that are not part of a full credential in the report. "
+                        "They are not in the report's tier table, but they are "
+                        "reported in the credentials earned data.",
     "teacher_bonus":    None,
     "report_year":      None,
     "source_file":      None,
     "page_number":      None,
     "row_on_page":      None,
-    "bronze_loaded_at": "2026-12-20T18:15:11.867+00:00",
+    "bronze_loaded_at": None,  # added here, not loaded from bronze
 }
 
 # Build the row with exactly the same columns and types as df:
@@ -200,8 +202,12 @@ df = spark.table(f"{BRONZE}.{name}").select(
     *AUDIT,
 )
 
-# IP21's FEMA modules make up NIMS, not EMR. Table 11 already has EMR as its own credential.
-# The 103 printed in Table 2 is the EMR count, so the NIMS count is left blank (not reported).
+# ---- ADDED BY CLAUDE (2026-12-21): group IP21's FEMA modules under NIMS -------------------------
+# Table 2 groups IP21's 4 FEMA modules (IS-100, 200, 700, 800) under Emergency Medical Responder (EMR).
+# In IP11 the same modules make up National Incident Management System (NIMS), Table 3 lists NIMS and
+# EMR separately for IP21, and Table 11 already has EMR as its own credential.
+# So the modules are grouped under NIMS here. The 103 printed in Table 2 is the EMR count, so the NIMS
+# count is left blank: the report does not say how many students finished all 4 modules.
 is_ip21 = F.col("course_code") == "IP21"
 df = (
     df.withColumn("combined_credential_name",
@@ -209,6 +215,7 @@ df = (
     .withColumn("combined_credentials_earned",
         F.when(~is_ip21, F.col("combined_credentials_earned")))
 )
+# ---- END OF CLAUDE'S IP21 CHANGE ------------------------------------------------------------------
 df = fix_names(df, "combined_credential_name")
 save(df, name)
 
