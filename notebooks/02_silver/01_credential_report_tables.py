@@ -6,20 +6,19 @@
 # MAGIC %md
 # MAGIC #### Silver: Credential Report Tables
 # MAGIC
-# MAGIC Cleans each bronze table from the *CTE Credential Attainment Report 2024-2025*: splits codes from
+# MAGIC Cleans each bronze table from the CTE Credential Attainment Report 2024-2025: splits codes from
 # MAGIC names and turns text like "10,807", "65%" and "$25.00" into numbers.
 # MAGIC
 # MAGIC - Reads: the 14 credential report tables in nc_cte.bronze
 # MAGIC - Writes: a table with the same name in nc_cte.silver (replaced on each run)
 # MAGIC
-# MAGIC Each section below cleans one table, so a single section can be rerun on its own (after the setup cell).
-# MAGIC
 # MAGIC ##### Things to know
+# MAGIC - Each section below cleans one table, so a single section can be rerun on its own (after the setup cell).
 # MAGIC - Percentages are whole numbers: 65 means 65%. The report prints rates in Tables 9 and 10 with
 # MAGIC   decimals (89.29%), so those stay decimals.
 # MAGIC - "NA" (not reported) and "<1%" (below 1%, exact value not printed) become blank, not 0.
 # MAGIC - Changed from the report so its tables match each other (details in the README):
-# MAGIC   - Firefighter Technology (courses: IP31, IP32, IP33): module names are written in some cases so they join across Tables 2 and 11.
+# MAGIC   - Firefighter Technology (IP31, IP32, IP33): module names are written the same way in Tables 2 and 11.
 # MAGIC   - Emergency Medical Technology I (IP21): the 4 FEMA modules are grouped under NIMS instead of EMR (Table 2 section).
 # MAGIC   - 21 credential names are changed to their Table 3 wording (NAME_FIXES in the setup cell).
 # MAGIC   - Tier 0 is added for NCCER modules, and Expandable Baton (IK49) is added to Table 3 as Tier 2.

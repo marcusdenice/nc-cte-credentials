@@ -7,15 +7,17 @@
 # MAGIC #### Bronze: NC Occupation Projections, 2024-2034
 # MAGIC
 # MAGIC Loads the North Carolina employment projections file: one row per occupation (6-digit SOC code)
-# MAGIC with employment, growth, star ratings, wages and typical education.
+# MAGIC with employment, growth, openings, star ratings, wages and typical education.
 # MAGIC
-# MAGIC - Reads: the projections CSV in the nc_cte.bronze.raw_files volume
-# MAGIC - Writes: nc_cte.bronze.nc_occupation_projections (replaced on each run, so safe to rerun)
-# MAGIC -- Requires: pandas, openpyxl
+# MAGIC - Reads: the projections Excel file in /Volumes/nc_cte/bronze/raw_files/nc_projections
+# MAGIC - Writes: nc_cte.bronze.nc_occupation_projections (replaced on each run)
+# MAGIC - Requires: pandas, openpyxl
 # MAGIC
-# MAGIC ##### Things to know about this file
+# MAGIC ##### Things to know
 # MAGIC - "*" and "null" mean there is no value. Both are kept here as text.
-# MAGIC - File retrieved from: https://lead.nc.gov/projections/occ/ use excel download, csv option has data issues such as hourly and annual salery columns being swapped, as well as filter column selections not being included in download (only downloads default file).
+# MAGIC - Downloaded from https://lead.nc.gov/projections/occ/ using the Excel download. The CSV download has
+# MAGIC   the hourly and annual wage columns swapped, and it only includes the default columns, not the ones
+# MAGIC   selected in the filters.
 
 # COMMAND ----------
 

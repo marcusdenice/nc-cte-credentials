@@ -17,8 +17,9 @@
 # MAGIC   students who finished every module (Table 2). Blank means the report does not give that count.
 # MAGIC - awards_earned: every award in Table 11, counting each module. It adds up to the report's total, 382,964.
 # MAGIC - Use this table for totals by program or course.
-# MAGIC - Problems matching names between the report's tables are marked **KNOWN ISSUES** or **TO FIX** in the code.
-# MAGIC   The README explains the NIMS, Firefighter, and HVACR and Plumbing issues.
+# MAGIC - Tier 0 rows are NCCER modules (HVACR and Plumbing), not full credentials.
+# MAGIC - Known issues are marked KNOWN ISSUES in the code. The README explains the NIMS, Firefighter,
+# MAGIC   and HVACR and Plumbing issues.
 
 # COMMAND ----------
 
@@ -71,7 +72,7 @@ programs = spark.table(f"{SILVER}.table_01_credentials_by_course").select("cours
 # HVACR and Plumbing modules (courses: IC31, IC32, IC33, IC51, IC52) are not in Table 2. So each module does not fall into a grouped credential. These modules stay on their own because it is not possible to determine unique students who earned all the modules for HVACR L1 in the data. Additionally, not all the modules required for higher levels of HVACR are earned by students currently.
 #
 # National Incident Management System (NIMS) in course IP21 has a blank credentials_earned. In Table 2 the (DHS/FEMA) IS-100, 200, 700 & 800 modules map to the Emergency Medical Responder (EMR) credential, which is already listed as its own credential in Table 11. The same modules for course IP11 map to the National Incident Management System credential. It is unclear if for IP21 the modules are an add-on for the EMR credential or improperly coded.
-# The silver notebook groups them under NIMS (see "ADDED BY CLAUDE" in the Table 2 section), so here they become one NIMS row with a blank credentials_earned. Their awards still count in awards_earned.
+# The silver notebook groups them under NIMS (see the Table 2 section), so here they become one NIMS row with a blank credentials_earned. Their awards still count in awards_earned.
 grouped = (
     earned.withColumn("module_key", match_key("credential_name"))
     .join(modules, ["course_code", "module_key"], "left")

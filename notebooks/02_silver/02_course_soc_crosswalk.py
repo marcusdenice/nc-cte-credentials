@@ -11,12 +11,14 @@
 # MAGIC - Reads: nc_cte.bronze.course_soc_crosswalk
 # MAGIC - Writes: nc_cte.silver.course_soc_crosswalk (replaced on each run)
 # MAGIC
-# MAGIC ##### What changes from bronze
-# MAGIC - soc_code_and_title is split, for instance: "51-4041 - Machinists" is split into soc_code (51-4041) and soc_title (Machinists).
-# MAGIC - Rows with no occupation code (blank) are labeled 99-9999 - No Corresponding SOC Code within the crosswalk.
-# MAGIC - CIP values like "15.0612 - Industrial Technology/Technician." are split into a code and a title, for both the pathway and the course.
-# MAGIC - Duplicate Row of kept columns are combined into one; source_row_count says how many duplicates there are.
-# MAGIC - A course in several pathways lists the same occupations in each one. When counting credentials by occupation, use distinct course_code + soc_code, or a course's credentials will be counted once per pathway.
+# MAGIC ##### Things to know
+# MAGIC - "51-4041 - Machinists" is split into soc_code (51-4041) and soc_title (Machinists).
+# MAGIC - Rows with no occupation code are labeled 99-9999, No Corresponding SOC Code.
+# MAGIC - CIP values like "15.0612 - Industrial Technology/Technician." are split into a code and a title,
+# MAGIC   for both the pathway and the course.
+# MAGIC - Rows that repeat every kept column are combined into one; source_row_count says how many were combined.
+# MAGIC - A course in several pathways lists the same occupations in each one. When counting credentials by
+# MAGIC   occupation, use distinct course_code + soc_code, or a course's credentials will be counted once per pathway.
 
 # COMMAND ----------
 

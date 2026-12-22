@@ -21,7 +21,7 @@
 # MAGIC - course_soc_count: how many occupations the course links to. credentials_earned / course_soc_count
 # MAGIC   shares a credential out across its occupations, so those shares add up to the real total.
 # MAGIC - Tier 0 rows are NCCER module counts, not full credentials. Filter them out when comparing with openings.
-# MAGIC - Known issues are marked **KNOWN ISSUE** in the code. Changes made by Claude are marked **ADDED BY CLAUDE**.
+# MAGIC - Known issues are marked KNOWN ISSUE in the code. Changes made by Claude are marked ADDED BY CLAUDE.
 
 # COMMAND ----------
 

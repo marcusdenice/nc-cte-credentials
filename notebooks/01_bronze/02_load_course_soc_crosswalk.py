@@ -6,23 +6,22 @@
 # MAGIC %md
 # MAGIC #### Bronze: Course to SOC Crosswalk
 # MAGIC
-# MAGIC Loads the *2026-27 CIP SOC Course Alignment* Excel file, which lists the occupations (SOC codes)
+# MAGIC Loads the 2026-27 CIP SOC Course Alignment Excel file, which lists the occupations (SOC codes)
 # MAGIC that each NC CTE course is linked to.
 # MAGIC
-# MAGIC **Reads:** the crosswalk Excel file in the `nc_cte.bronze.raw_files` volume
-# MAGIC **Writes:** `nc_cte.bronze.course_soc_crosswalk` (replaced on each run, so safe to rerun)
-# MAGIC **Requires:** `openpyxl`, `pandas`
+# MAGIC - Reads: the crosswalk Excel file in /Volumes/nc_cte/bronze/raw_files/credential_soc_crosswalk
+# MAGIC - Writes: nc_cte.bronze.course_soc_crosswalk (replaced on each run)
+# MAGIC - Requires: pandas, openpyxl
 # MAGIC
-# MAGIC Values are kept as text exactly as they appear in the file. Cleaning is the silver layer's job.
-# MAGIC
-# MAGIC ##### Things to know about this file
-# MAGIC - **It links courses to occupations, not credentials to occupations.** Credentials connect
+# MAGIC ##### Things to know
+# MAGIC - Values are kept as text exactly as they appear in the file. Cleaning is done in silver.
+# MAGIC - It links courses to occupations, not credentials to occupations. Credentials connect
 # MAGIC   through the course they were earned in (Table 11).
-# MAGIC - **One row = pathway + course + occupation.** A course in several pathways repeats its
+# MAGIC - One row = pathway + course + occupation. A course in several pathways repeats its
 # MAGIC   occupations in each one, so silver needs to remove those repeats.
-# MAGIC - **Some rows have no occupation:** the SOC cell is blank or says "No Corresponding SOC Code
+# MAGIC - Some rows have no occupation: the SOC cell is blank or says "No Corresponding SOC Code
 # MAGIC   within the crosswalk". They are kept here.
-# MAGIC - **It is for 2026-27**, while the credential report is for 2024-25.
+# MAGIC - The crosswalk is for 2026-27, while the credential report is for 2024-25.
 
 # COMMAND ----------
 
