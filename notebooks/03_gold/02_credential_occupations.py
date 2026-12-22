@@ -18,7 +18,10 @@
 # MAGIC - Credentials repeat for each occupation. Add them up within one occupation, never across occupations.
 # MAGIC   For program totals, use nc_cte.gold.course_credentials.
 # MAGIC - Openings repeat on every row for an occupation, so use MAX, not SUM.
-# MAGIC - Known problems matching between tables are marked **TO FIX** in the code.
+# MAGIC - course_soc_count: how many occupations the course links to. credentials_earned / course_soc_count
+# MAGIC   shares a credential out across its occupations, so those shares add up to the real total.
+# MAGIC - Tier 0 rows are NCCER module counts, not full credentials. Filter them out when comparing with openings.
+# MAGIC - Known issues are marked **KNOWN ISSUE** in the code. Changes made by Claude are marked **ADDED BY CLAUDE**.
 
 # COMMAND ----------
 
@@ -30,6 +33,7 @@ PROJECTIONS = "nc_cte.silver.nc_occupation_projections"
 TARGET = "nc_cte.gold.credential_occupations"
 
 NO_SOC = "99-9999"  # the label silver gives to rows with no occupation code
+NO_SOC_TITLE = "No Corresponding SOC Code"
 
 # COMMAND ----------
 
@@ -42,23 +46,43 @@ course_occupations = pairs.where(F.col("soc_code") != NO_SOC).unionByName(
     pairs.where(F.col("soc_code") == NO_SOC).join(courses_with_soc, "course_code", "left_anti")
 )
 
+# ---- ADDED BY CLAUDE (2026-12-21): how many occupations each course links to ----
+# A credential counts toward every occupation its course links to, so adding credentials across
+# occupations counts them several times. credentials_earned / course_soc_count gives each occupation
+# a share instead, and the shares add up to the real total.
+soc_counts = course_occupations.groupBy("course_code").agg(F.count("*").alias("course_soc_count"))
+course_occupations = course_occupations.join(soc_counts, "course_code")
+# ---- END ----
+
 # COMMAND ----------
 
 # Step 2: link each credential to its course's occupations.
-#
-# TO FIX: course ML05 is not in the crosswalk, so its soc_code and soc_title are blank.
 credentials = spark.table(CREDENTIALS).drop("gold_loaded_at")
 linked = credentials.join(course_occupations, "course_code", "left")
+
+# ---- ADDED BY CLAUDE (2026-12-21): courses missing from the crosswalk ----
+# KNOWN ISSUE: course ML05 is not in the crosswalk. Label it 99-9999, like courses with no occupation code,
+# so the dashboard does not show a blank occupation.
+linked = (
+    linked.withColumn("soc_title", F.when(F.col("soc_code").isNull(), NO_SOC_TITLE).otherwise(F.col("soc_title")))
+    .withColumn("course_soc_count", F.coalesce("course_soc_count", F.lit(1)))
+    .withColumn("soc_code", F.coalesce("soc_code", F.lit(NO_SOC)))
+)
+# ---- END ----
 
 # COMMAND ----------
 
 # Step 3: add openings, growth, pay and education.
 #
-# TO FIX: occupations with no published openings have a blank value, so they cannot be compared with credentials.
-# TO FIX: two military codes in the crosswalk (55-1019 and 55-3019) are not in the projections.
-#         If a credential links to one, its projection columns are blank.
+# KNOWN ISSUE: some occupations have no published openings (for example, Animal Scientists, 19-1011).
+#              Their projection columns are blank, so they cannot be compared with credentials.
+#
+# ADDED BY CLAUDE (2026-12-21): the occupation title comes from the projections, so it is written the same
+# way as in the NC outlook. The crosswalk title is used only when the projections have none (such as 99-9999).
+# The crosswalk writes a few differently, for example "All Other Counselors." and "Counselors, All Other".
 projections = spark.table(PROJECTIONS).select(
     "soc_code",
+    F.col("soc_title").alias("projections_soc_title"),
     "employment_2024",
     "employment_2034",
     "annual_growth_pct",
@@ -70,7 +94,9 @@ projections = spark.table(PROJECTIONS).select(
     "experience",
 )
 
-df = linked.join(projections, "soc_code", "left").select(
+df = linked.join(projections, "soc_code", "left").withColumn(
+    "soc_title", F.coalesce("projections_soc_title", "soc_title")
+).select(
     "program_area",
     "course_code",
     "course_name",
@@ -83,6 +109,7 @@ df = linked.join(projections, "soc_code", "left").select(
     "potential",
     "soc_code",
     "soc_title",
+    "course_soc_count",
     "employment_2024",
     "employment_2034",
     "annual_growth_pct",
@@ -119,7 +146,7 @@ print(f"Saved {spark.table(TARGET).count()} rows to {TARGET}")
 
 # COMMAND ----------
 
-# TO FIX: linked occupations that are blank, 99-9999, or have no published openings
+# KNOWN ISSUE: linked occupations that are 99-9999 or have no published openings
 display(
     spark.table(TARGET)
     .where("average_annual_openings IS NULL")
